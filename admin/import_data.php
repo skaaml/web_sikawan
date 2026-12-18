@@ -2,35 +2,72 @@
 require_once __DIR__ . '/../auth_check.php';
 require_role(['admin'], '../login.php', '../warga/dashboard.php');
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../vendor/autoload.php';
 
-// Download template CSV
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$templateHeaders = [
+    'id_rt',
+    'nik',
+    'no_kk',
+    'nama_lengkap',
+    'no_hp',
+    'alamat_rumah',
+    'desa',
+    'kecamatan',
+    'provinsi',
+    'kode_pos',
+    'status_keluarga',
+    'status_hunian',
+];
+
+// Download template XLSX
 if (isset($_GET['download']) && $_GET['download'] === 'template') {
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="template_import_data.csv"');
+    $spreadsheet = new Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Data Warga');
 
-    $out = fopen('php://output', 'w');
-    fputcsv($out, [
-        'id_rt',
-        'nik',
-        'no_kk',
-        'nama_lengkap',
-        'no_hp',
-        'alamat_rumah',
-        'status_keluarga',
-        'status_hunian',
-    ]);
-    // Contoh 1 baris (boleh dihapus/diganti saat isi data asli)
-    fputcsv($out, [
+    $sheet->fromArray($templateHeaders, null, 'A1');
+    $sheet->fromArray([
         '1',
         '3204010101010001',
         '3204010101010002',
         'Budi Santoso',
         '081234567890',
         'Jl. Melati No. 10',
+        'Katapang',
+        'Katapang',
+        'Jawa Barat',
+        '40921',
         'kepala_keluarga',
         'tetap',
-    ]);
-    fclose($out);
+    ], null, 'A2');
+
+    // Paksa NIK, No KK, No HP, Kode Pos sebagai teks agar 0 di depan tidak hilang
+    foreach (['B2', 'C2', 'E2', 'J2'] as $coord) {
+        $sheet->setCellValueExplicit(
+            $coord,
+            (string) $sheet->getCell($coord)->getValue(),
+            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+        );
+    }
+
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="template_import_data.xlsx"');
+    header('Cache-Control: max-age=0');
+
+    $writer = new Xlsx($spreadsheet);
+    $writer->save('php://output');
     exit;
 }
 
@@ -52,55 +89,65 @@ $daftarRt = $pdo->query('
 
 $rtValidIds = array_map(static fn($r) => (int) $r['id_rt'], $daftarRt);
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
-    $file = $_FILES['file_csv'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_xlsx'])) {
+    $csrfPost = $_POST['csrf_token'] ?? '';
+    $file = $_FILES['file_xlsx'];
     $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
 
-    if ($file['error'] !== UPLOAD_ERR_OK) {
+    if (!hash_equals($_SESSION['csrf_token'], (string) $csrfPost)) {
+        $pesanError = 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.';
+    } elseif ($file['error'] !== UPLOAD_ERR_OK) {
         $pesanError = 'Gagal mengunggah file. Silakan coba lagi.';
-    } elseif ($ext !== 'csv') {
-        $pesanError = 'Format file harus .csv (dari Excel, pilih Save As → CSV).';
+    } elseif ($ext !== 'xlsx') {
+        $pesanError = 'Format file harus .xlsx. Gunakan template Excel yang tersedia.';
     } else {
-        $handle = fopen($file['tmp_name'], 'r');
-        if ($handle === false) {
-            $pesanError = 'File CSV tidak dapat dibaca.';
-        } else {
-            // Deteksi pemisah koma (,) atau titik koma (;) dari Excel Indonesia
-            $firstLine = fgets($handle);
-            $delimiter = (substr_count((string) $firstLine, ';') > substr_count((string) $firstLine, ',')) ? ';' : ',';
-            rewind($handle);
+        try {
+            $reader = IOFactory::createReader('Xlsx');
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file['tmp_name']);
+            $sheet = $spreadsheet->getActiveSheet();
+            $rows = $sheet->toArray(null, true, true, false);
 
-            // Lewati baris header
-            $header = fgetcsv($handle, 0, $delimiter);
-            if (!$header || count($header) < 8) {
-                $pesanError = 'Format kolom CSV tidak sesuai. Gunakan template yang tersedia.';
+            if (count($rows) < 2) {
+                $pesanError = 'File .xlsx kosong atau tidak memiliki baris data.';
             } else {
                 $cekNik = $pdo->prepare('SELECT id_warga FROM warga WHERE nik = :nik LIMIT 1');
                 $stmtInsert = $pdo->prepare('
                     INSERT INTO warga (
                         id_rt, id_user, nik, no_kk, nama_lengkap,
-                        no_hp, alamat_rumah, status_keluarga, status_hunian
+                        no_hp, alamat_rumah, desa, kecamatan, provinsi, kode_pos,
+                        status_keluarga, status_hunian
                     ) VALUES (
                         :id_rt, NULL, :nik, :no_kk, :nama_lengkap,
-                        :no_hp, :alamat_rumah, :status_keluarga, :status_hunian
+                        :no_hp, :alamat_rumah, :desa, :kecamatan, :provinsi, :kode_pos,
+                        :status_keluarga, :status_hunian
                     )
                 ');
 
-                $barisKe = 1;
-                while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
-                    $barisKe++;
-                    if (count($row) < 8 || trim(implode('', $row)) === '') {
+                foreach ($rows as $idx => $row) {
+                    $barisKe = $idx + 1;
+                    if ($barisKe === 1) {
+                        continue; // Lewati header
+                    }
+
+                    $row = array_pad($row, 12, '');
+                    $gabungan = trim(implode('', array_map(static fn($v) => (string) ($v ?? ''), $row)));
+                    if ($gabungan === '') {
                         continue;
                     }
 
-                    $idRt = trim($row[0]);
-                    $nik = preg_replace('/\D/', '', trim($row[1]));
-                    $noKk = preg_replace('/\D/', '', trim($row[2]));
-                    $namaLengkap = trim($row[3]);
-                    $noHp = trim($row[4]);
-                    $alamatRumah = trim($row[5]);
-                    $statusKeluarga = strtolower(trim($row[6]));
-                    $statusHunian = strtolower(trim($row[7]));
+                    $idRt = trim((string) ($row[0] ?? ''));
+                    $nik = preg_replace('/\D/', '', trim((string) ($row[1] ?? '')));
+                    $noKk = preg_replace('/\D/', '', trim((string) ($row[2] ?? '')));
+                    $namaLengkap = trim((string) ($row[3] ?? ''));
+                    $noHp = trim((string) ($row[4] ?? ''));
+                    $alamatRumah = trim((string) ($row[5] ?? ''));
+                    $desa = trim((string) ($row[6] ?? ''));
+                    $kecamatan = trim((string) ($row[7] ?? ''));
+                    $provinsi = trim((string) ($row[8] ?? ''));
+                    $kodePos = preg_replace('/\D/', '', trim((string) ($row[9] ?? '')));
+                    $statusKeluarga = strtolower(trim((string) ($row[10] ?? '')));
+                    $statusHunian = strtolower(trim((string) ($row[11] ?? '')));
 
                     if (!ctype_digit($idRt) || !in_array((int) $idRt, $rtValidIds, true)) {
                         $daftarGagal[] = "Baris $barisKe ($namaLengkap): id_rt '$idRt' tidak ditemukan.";
@@ -115,7 +162,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
                         continue;
                     }
                     if ($namaLengkap === '' || $alamatRumah === '') {
-                        $daftarGagal[] = "Baris $barisKe: Nama Lengkap dan Alamat wajib diisi.";
+                        $daftarGagal[] = "Baris $barisKe: Nama Lengkap dan Alamat Rumah wajib diisi.";
+                        continue;
+                    }
+                    if ($desa === '' || $kecamatan === '' || $provinsi === '') {
+                        $daftarGagal[] = "Baris $barisKe ($namaLengkap): Desa, Kecamatan, dan Provinsi wajib diisi.";
+                        continue;
+                    }
+                    if ($kodePos !== '' && !preg_match('/^[0-9]{5}$/', $kodePos)) {
+                        $daftarGagal[] = "Baris $barisKe ($namaLengkap): Kode Pos harus 5 digit.";
                         continue;
                     }
                     if (!in_array($statusKeluarga, $allowedKeluarga, true)) {
@@ -141,6 +196,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
                             'nama_lengkap' => $namaLengkap,
                             'no_hp' => $noHp !== '' ? $noHp : null,
                             'alamat_rumah' => $alamatRumah,
+                            'desa' => $desa,
+                            'kecamatan' => $kecamatan,
+                            'provinsi' => $provinsi,
+                            'kode_pos' => $kodePos !== '' ? $kodePos : null,
                             'status_keluarga' => $statusKeluarga,
                             'status_hunian' => $statusHunian,
                         ]);
@@ -153,10 +212,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
                 if ($jumlahBerhasil > 0) {
                     $pesanSukses = "Berhasil mengimpor $jumlahBerhasil data warga.";
                 } elseif (empty($daftarGagal)) {
-                    $pesanError = 'Tidak ada baris data yang ditemukan di dalam file CSV.';
+                    $pesanError = 'Tidak ada baris data yang ditemukan di dalam file .xlsx.';
                 }
             }
-            fclose($handle);
+        } catch (\Throwable $e) {
+            $pesanError = 'File .xlsx tidak dapat dibaca: ' . $e->getMessage();
         }
     }
 }
@@ -175,10 +235,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
 
         <main class="dash-container">
             <div class="dash-page-heading">
-                <span class="dash-kicker">Migrasi Data</span>
+                <span class="dash-kicker">Data Kependudukan</span>
                 <h1 class="dash-title">Import Data Warga</h1>
                 <p class="dash-subtitle">
-                    Unggah file CSV dari Excel untuk memasukkan banyak data warga sekaligus tanpa input manual
+                    Unggah file Excel (.xlsx) untuk memasukkan data warga dan memetakan wilayahnya
                 </p>
             </div>
 
@@ -204,24 +264,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
             <section class="dash-card">
                 <div class="dash-card-top">
                     <div>
-                        <h2 class="dash-section-title">Upload File CSV</h2>
-                        <p class="dash-card-caption">Unduh template terlebih dahulu agar urutan kolom sesuai</p>
+                        <h2 class="dash-section-title">Upload File</h2>
+                        <p class="dash-card-caption">Gunakan template agar urutan kolom dan format kode sesuai.</p>
                     </div>
-                    <a href="import_data.php?download=template" class="dash-btn-cancel">Download Template CSV</a>
+                    <a href="import_data.php?download=template" class="dash-btn-cancel">Download Template</a>
                 </div>
 
                 <form method="POST" action="" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
                     <div class="dash-form-group">
-                        <label for="file_csv">Pilih File CSV (.csv) *</label>
-                        <input type="file" id="file_csv" name="file_csv" accept=".csv" required>
-                        <small class="dash-help-text">
-                            Kolom: id_rt, nik, no_kk, nama_lengkap, no_hp, alamat_rumah, status_keluarga (kepala_keluarga/istri/anak/lainnya), status_hunian (tetap/kontrak).
-                        </small>
+                        <label for="file_xlsx">Pilih File (.xlsx) *</label>
+                        <input type="file" id="file_xlsx" name="file_xlsx" accept=".xlsx" required>
                     </div>
 
                     <div class="dash-form-actions">
-                        <button type="submit" class="dash-btn-primary">Import Sekarang</button>
-                        <a href="warga.php" class="dash-btn-cancel">Kembali ke Data Warga</a>
+                        <button type="submit" class="dash-btn-primary">Import Now</button>
+                        <a href="warga.php" class="dash-btn-cancel">Back</a>
                     </div>
                 </form>
             </section>
@@ -229,8 +287,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_csv'])) {
             <section class="dash-card">
                 <div class="dash-card-top">
                     <div>
-                        <h2 class="dash-section-title">Referensi ID RT</h2>
-                        <p class="dash-card-caption">Gunakan angka ID RT berikut pada kolom <strong>id_rt</strong> di Excel/CSV</p>
+                        <h2 class="dash-section-title">Panduan Kode Wilayah (RT/RW)</h2>
+                        <p class="dash-card-caption">Isi kolom <strong>id_rt</strong> pada template menggunakan kode di bawah agar data masuk ke unit yang tepat.</p>
                     </div>
                 </div>
                 <div class="dash-table-responsive">

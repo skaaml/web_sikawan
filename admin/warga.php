@@ -3,6 +3,13 @@ require_once __DIR__ . '/../auth_check.php';
 require_role(['admin'], '../login.php', '../warga/dashboard.php');
 require_once __DIR__ . '/../config/database.php';
 
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 $pesanSukses = '';
 $pesanError = '';
 
@@ -14,13 +21,17 @@ $noKk = '';
 $namaLengkap = '';
 $noHp = '';
 $alamatRumah = '';
+$desa = '';
+$kecamatan = '';
+$provinsi = '';
+$kodePos = '';
 $statusKeluarga = '';
 $statusHunian = '';
 
 $allowedKeluarga = ['kepala_keluarga', 'istri', 'anak', 'lainnya'];
 $allowedHunian = ['tetap', 'kontrak'];
 
-//Mengambil daftar RT beserta RW-nya untuk dropdown
+// Mengambil daftar RT beserta RW-nya untuk dropdown
 $daftarRt = $pdo->query('
     SELECT rt.id_rt, rt.nomor_rt, rw.nomor_rw, rw.nama_wilayah
     FROM rt
@@ -43,6 +54,10 @@ if (isset($_GET['edit']) && ctype_digit($_GET['edit'])) {
         $namaLengkap = $dataEdit['nama_lengkap'];
         $noHp = $dataEdit['no_hp'] ?? '';
         $alamatRumah = $dataEdit['alamat_rumah'];
+        $desa = $dataEdit['desa'] ?? '';
+        $kecamatan = $dataEdit['kecamatan'] ?? '';
+        $provinsi = $dataEdit['provinsi'] ?? '';
+        $kodePos = $dataEdit['kode_pos'] ?? '';
         $statusKeluarga = $dataEdit['status_keluarga'];
         $statusHunian = $dataEdit['status_hunian'];
     } else {
@@ -50,32 +65,11 @@ if (isset($_GET['edit']) && ctype_digit($_GET['edit'])) {
     }
 }
 
-//Proses Hapus Data
-if (isset($_GET['hapus']) && ctype_digit($_GET['hapus'])) {
-    $hapusId = (int) $_GET['hapus'];
-    try {
-        $stmtHapus = $pdo->prepare('DELETE FROM warga WHERE id_warga = :id_warga');
-        $stmtHapus->execute(['id_warga' => $hapusId]);
-
-        if ($stmtHapus->rowCount() > 0) {
-            header('Location: warga.php?status=deleted');
-            exit;
-        }
-        $pesanError = 'Data warga tidak ditemukan atau sudah dihapus.';
-    } catch (PDOException $e) {
-        if ($e->getCode() === '23000') {
-            $pesanError = 'Data warga tidak bisa dihapus karena masih digunakan oleh tagihan, tunggakan, atau data terkait lainnya.';
-        } else {
-            $pesanError = 'Gagal menghapus data warga: ' . $e->getMessage();
-        }
-    }
-}
-
 if (isset($_GET['status']) && $_GET['status'] === 'deleted') {
     $pesanSukses = 'Data warga berhasil dihapus.';
 }
 
-//Mengambil daftar users aktif
+// Mengambil daftar users aktif
 if ($editId > 0 && $idUser !== '' && ctype_digit($idUser)) {
     $stmtUsers = $pdo->prepare("
         SELECT id_user, username, role, status_aktif
@@ -94,200 +88,239 @@ if ($editId > 0 && $idUser !== '' && ctype_digit($idUser)) {
     ")->fetchAll();
 }
 
-//Proses Simpan (Tambah Baru/Update)
+// Proses POST (Hapus / Tambah Baru / Update)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $csrfToken = (string) ($_POST['csrf_token'] ?? '');
     $aksi = $_POST['aksi'] ?? 'tambah';
-    $postId = isset($_POST['id_warga']) && ctype_digit($_POST['id_warga']) ? (int) $_POST['id_warga'] : 0;
 
-    $idRt = trim($_POST['id_rt'] ?? '');
-    $idUser = trim($_POST['id_user'] ?? '');
-    $nik = trim($_POST['nik'] ?? '');
-    $noKk = trim($_POST['no_kk'] ?? '');
-    $namaLengkap = trim($_POST['nama_lengkap'] ?? '');
-    $noHp = trim($_POST['no_hp'] ?? '');
-    $alamatRumah = trim($_POST['alamat_rumah'] ?? '');
-    $statusKeluarga = trim($_POST['status_keluarga'] ?? '');
-    $statusHunian = trim($_POST['status_hunian'] ?? '');
+    if (!hash_equals($_SESSION['csrf_token'], $csrfToken)) {
+        $pesanError = 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.';
+    } elseif ($aksi === 'hapus') {
+        $hapusId = isset($_POST['id_warga']) && ctype_digit($_POST['id_warga']) ? (int) $_POST['id_warga'] : 0;
+        if ($hapusId <= 0) {
+            $pesanError = 'ID data warga tidak valid.';
+        } else {
+            try {
+                $stmtHapus = $pdo->prepare('DELETE FROM warga WHERE id_warga = :id_warga');
+                $stmtHapus->execute(['id_warga' => $hapusId]);
 
-    if ($aksi === 'update' && $postId > 0) {
-        $editId = $postId;
-    }
-
-    if (
-        $idRt === '' ||
-        $nik === '' ||
-        $noKk === '' ||
-        $namaLengkap === '' ||
-        $alamatRumah === '' ||
-        $statusKeluarga === '' ||
-        $statusHunian === ''
-    ) {
-        $pesanError = 'RT, NIK, No KK, Nama Lengkap, Alamat Lengkap, Status Keluarga, dan Status Hunian wajib diisi.';
-    } elseif (!ctype_digit($idRt)) {
-        $pesanError = 'Data RT tidak valid.';
-    } elseif ($idUser !== '' && !ctype_digit($idUser)) {
-        $pesanError = 'Data akun user tidak valid.';
-    } elseif (!preg_match('/^[0-9]{16}$/', $nik)) {
-        $pesanError = 'NIK harus terdiri dari tepat 16 digit angka.';
-    } elseif (!preg_match('/^[0-9]{16}$/', $noKk)) {
-        $pesanError = 'No KK harus terdiri dari tepat 16 digit angka.';
-    } elseif (mb_strlen($namaLengkap) > 120) {
-        $pesanError = 'Nama Lengkap maksimal 120 karakter.';
-    } elseif ($noHp !== '' && !preg_match('/^[0-9+\-\s]{6,20}$/', $noHp)) {
-        $pesanError = 'Format No HP tidak valid.';
-    } elseif (!in_array($statusKeluarga, $allowedKeluarga, true)) {
-        $pesanError = 'Status keluarga tidak valid.';
-    } elseif (!in_array($statusHunian, $allowedHunian, true)) {
-        $pesanError = 'Status hunian tidak valid.';
+                if ($stmtHapus->rowCount() > 0) {
+                    header('Location: warga.php?status=deleted');
+                    exit;
+                }
+                $pesanError = 'Data warga tidak ditemukan atau sudah dihapus.';
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    $pesanError = 'Data warga tidak bisa dihapus karena masih digunakan oleh tagihan, tunggakan, atau data terkait lainnya.';
+                } else {
+                    $pesanError = 'Gagal menghapus data warga: ' . $e->getMessage();
+                }
+            }
+        }
     } else {
-        try {
-            $cekRt = $pdo->prepare('SELECT id_rt FROM rt WHERE id_rt = :id_rt LIMIT 1');
-            $cekRt->execute(['id_rt' => (int) $idRt]);
+        $postId = isset($_POST['id_warga']) && ctype_digit($_POST['id_warga']) ? (int) $_POST['id_warga'] : 0;
 
-            $userValid = true;
-            $userSudahDipakai = false;
+        $idRt = trim($_POST['id_rt'] ?? '');
+        $idUser = trim($_POST['id_user'] ?? '');
+        $nik = trim($_POST['nik'] ?? '');
+        $noKk = trim($_POST['no_kk'] ?? '');
+        $namaLengkap = trim($_POST['nama_lengkap'] ?? '');
+        $noHp = trim($_POST['no_hp'] ?? '');
+        $alamatRumah = trim($_POST['alamat_rumah'] ?? '');
+        $desa = trim($_POST['desa'] ?? '');
+        $kecamatan = trim($_POST['kecamatan'] ?? '');
+        $provinsi = trim($_POST['provinsi'] ?? '');
+        $kodePos = preg_replace('/\D/', '', trim($_POST['kode_pos'] ?? ''));
+        $statusKeluarga = trim($_POST['status_keluarga'] ?? '');
+        $statusHunian = trim($_POST['status_hunian'] ?? '');
 
-            if ($idUser !== '') {
-                if ($aksi === 'update' && $postId > 0) {
-                    $cekUser = $pdo->prepare("
-                        SELECT id_user FROM users
-                        WHERE id_user = :id_user
-                          AND (
-                              status_aktif = 'aktif'
-                              OR id_user = (SELECT id_user FROM warga WHERE id_warga = :id_warga LIMIT 1)
-                          )
-                        LIMIT 1
-                    ");
-                    $cekUser->execute([
-                        'id_user' => (int) $idUser,
-                        'id_warga' => $postId,
-                    ]);
-                    $userValid = (bool) $cekUser->fetch();
+        if ($aksi === 'update' && $postId > 0) {
+            $editId = $postId;
+        }
 
-                    if ($userValid) {
-                        $cekDipakai = $pdo->prepare('SELECT id_warga FROM warga WHERE id_user = :id_user AND id_warga != :id_warga LIMIT 1');
-                        $cekDipakai->execute([
+        if (
+            $idRt === '' ||
+            $nik === '' ||
+            $noKk === '' ||
+            $namaLengkap === '' ||
+            $alamatRumah === '' ||
+            $desa === '' ||
+            $kecamatan === '' ||
+            $provinsi === '' ||
+            $statusKeluarga === '' ||
+            $statusHunian === ''
+        ) {
+            $pesanError = 'RT, NIK, No KK, Nama Lengkap, Alamat Rumah, Desa, Kecamatan, Provinsi, Status Keluarga, dan Status Hunian wajib diisi.';
+        } elseif (!ctype_digit($idRt)) {
+            $pesanError = 'Data RT tidak valid.';
+        } elseif ($idUser !== '' && !ctype_digit($idUser)) {
+            $pesanError = 'Data akun user tidak valid.';
+        } elseif (!preg_match('/^[0-9]{16}$/', $nik)) {
+            $pesanError = 'NIK harus terdiri dari tepat 16 digit angka.';
+        } elseif (!preg_match('/^[0-9]{16}$/', $noKk)) {
+            $pesanError = 'No KK harus terdiri dari tepat 16 digit angka.';
+        } elseif (mb_strlen($namaLengkap) > 120) {
+            $pesanError = 'Nama Lengkap maksimal 120 karakter.';
+        } elseif ($noHp !== '' && !preg_match('/^[0-9+\-\s]{6,20}$/', $noHp)) {
+            $pesanError = 'Format No HP tidak valid.';
+        } elseif ($kodePos !== '' && !preg_match('/^[0-9]{5}$/', $kodePos)) {
+            $pesanError = 'Kode Pos harus terdiri dari tepat 5 digit angka.';
+        } elseif (!in_array($statusKeluarga, $allowedKeluarga, true)) {
+            $pesanError = 'Status keluarga tidak valid.';
+        } elseif (!in_array($statusHunian, $allowedHunian, true)) {
+            $pesanError = 'Status hunian tidak valid.';
+        } else {
+            try {
+                $cekRt = $pdo->prepare('SELECT id_rt FROM rt WHERE id_rt = :id_rt LIMIT 1');
+                $cekRt->execute(['id_rt' => (int) $idRt]);
+
+                $userValid = true;
+                $userSudahDipakai = false;
+
+                if ($idUser !== '') {
+                    if ($aksi === 'update' && $postId > 0) {
+                        $cekUser = $pdo->prepare("
+                            SELECT id_user FROM users
+                            WHERE id_user = :id_user
+                              AND (
+                                  status_aktif = 'aktif'
+                                  OR id_user = (SELECT id_user FROM warga WHERE id_warga = :id_warga LIMIT 1)
+                              )
+                            LIMIT 1
+                        ");
+                        $cekUser->execute([
                             'id_user' => (int) $idUser,
                             'id_warga' => $postId,
                         ]);
-                        $userSudahDipakai = (bool) $cekDipakai->fetch();
-                    }
-                } else {
-                    $cekUser = $pdo->prepare("
-                        SELECT id_user FROM users
-                        WHERE id_user = :id_user AND status_aktif = 'aktif'
-                        LIMIT 1
-                    ");
-                    $cekUser->execute(['id_user' => (int) $idUser]);
-                    $userValid = (bool) $cekUser->fetch();
+                        $userValid = (bool) $cekUser->fetch();
 
-                    if ($userValid) {
-                        $cekDipakai = $pdo->prepare('SELECT id_warga FROM warga WHERE id_user = :id_user LIMIT 1');
-                        $cekDipakai->execute(['id_user' => (int) $idUser]);
-                        $userSudahDipakai = (bool) $cekDipakai->fetch();
+                        if ($userValid) {
+                            $cekDipakai = $pdo->prepare('SELECT id_warga FROM warga WHERE id_user = :id_user AND id_warga != :id_warga LIMIT 1');
+                            $cekDipakai->execute([
+                                'id_user' => (int) $idUser,
+                                'id_warga' => $postId,
+                            ]);
+                            $userSudahDipakai = (bool) $cekDipakai->fetch();
+                        }
+                    } else {
+                        $cekUser = $pdo->prepare("
+                            SELECT id_user FROM users
+                            WHERE id_user = :id_user AND status_aktif = 'aktif'
+                            LIMIT 1
+                        ");
+                        $cekUser->execute(['id_user' => (int) $idUser]);
+                        $userValid = (bool) $cekUser->fetch();
+
+                        if ($userValid) {
+                            $cekDipakai = $pdo->prepare('SELECT id_warga FROM warga WHERE id_user = :id_user LIMIT 1');
+                            $cekDipakai->execute(['id_user' => (int) $idUser]);
+                            $userSudahDipakai = (bool) $cekDipakai->fetch();
+                        }
                     }
                 }
-            }
 
-            if (!$cekRt->fetch()) {
-                $pesanError = 'Data RT yang dipilih tidak ditemukan.';
-            } elseif ($idUser !== '' && !$userValid) {
-                $pesanError = 'Akun user tidak ditemukan atau statusnya tidak aktif.';
-            } elseif ($userSudahDipakai) {
-                $pesanError = 'Akun user tersebut sudah dihubungkan ke data warga lain.';
-            } elseif ($aksi === 'update' && $postId > 0) {
-                $cekNik = $pdo->prepare('SELECT id_warga FROM warga WHERE nik = :nik AND id_warga != :id_warga LIMIT 1');
-                $cekNik->execute([
-                    'nik' => $nik,
-                    'id_warga' => $postId,
-                ]);
-
-                if ($cekNik->fetch()) {
-                    $pesanError = 'NIK tersebut sudah digunakan oleh data warga lain.';
-                } else {
-                    $stmt = $pdo->prepare('
-                        UPDATE warga
-                        SET id_rt = :id_rt,
-                            id_user = :id_user,
-                            nik = :nik,
-                            no_kk = :no_kk,
-                            nama_lengkap = :nama_lengkap,
-                            no_hp = :no_hp,
-                            alamat_rumah = :alamat_rumah,
-                            status_keluarga = :status_keluarga,
-                            status_hunian = :status_hunian
-                        WHERE id_warga = :id_warga
-                    ');
-                    $stmt->execute([
-                        'id_rt' => (int) $idRt,
-                        'id_user' => $idUser !== '' ? (int) $idUser : null,
+                if (!$cekRt->fetch()) {
+                    $pesanError = 'Data RT yang dipilih tidak ditemukan.';
+                } elseif ($idUser !== '' && !$userValid) {
+                    $pesanError = 'Akun user tidak ditemukan atau statusnya tidak aktif.';
+                } elseif ($userSudahDipakai) {
+                    $pesanError = 'Akun user tersebut sudah dihubungkan ke data warga lain.';
+                } elseif ($aksi === 'update' && $postId > 0) {
+                    $cekNik = $pdo->prepare('SELECT id_warga FROM warga WHERE nik = :nik AND id_warga != :id_warga LIMIT 1');
+                    $cekNik->execute([
                         'nik' => $nik,
-                        'no_kk' => $noKk,
-                        'nama_lengkap' => $namaLengkap,
-                        'no_hp' => $noHp !== '' ? $noHp : null,
-                        'alamat_rumah' => $alamatRumah,
-                        'status_keluarga' => $statusKeluarga,
-                        'status_hunian' => $statusHunian,
                         'id_warga' => $postId,
                     ]);
 
-                    $pesanSukses = 'Data warga berhasil diperbarui.';
-                    $editId = 0;
-                    $idRt = '';
-                    $idUser = '';
-                    $nik = '';
-                    $noKk = '';
-                    $namaLengkap = '';
-                    $noHp = '';
-                    $alamatRumah = '';
-                    $statusKeluarga = '';
-                    $statusHunian = '';
-                }
-            } else {
-                $cekNik = $pdo->prepare('SELECT id_warga FROM warga WHERE nik = :nik LIMIT 1');
-                $cekNik->execute(['nik' => $nik]);
+                    if ($cekNik->fetch()) {
+                        $pesanError = 'NIK tersebut sudah digunakan oleh data warga lain.';
+                    } else {
+                        $stmt = $pdo->prepare('
+                            UPDATE warga
+                            SET id_rt = :id_rt,
+                                id_user = :id_user,
+                                nik = :nik,
+                                no_kk = :no_kk,
+                                nama_lengkap = :nama_lengkap,
+                                no_hp = :no_hp,
+                                alamat_rumah = :alamat_rumah,
+                                desa = :desa,
+                                kecamatan = :kecamatan,
+                                provinsi = :provinsi,
+                                kode_pos = :kode_pos,
+                                status_keluarga = :status_keluarga,
+                                status_hunian = :status_hunian
+                            WHERE id_warga = :id_warga
+                        ');
+                        $stmt->execute([
+                            'id_rt' => (int) $idRt,
+                            'id_user' => $idUser !== '' ? (int) $idUser : null,
+                            'nik' => $nik,
+                            'no_kk' => $noKk,
+                            'nama_lengkap' => $namaLengkap,
+                            'no_hp' => $noHp !== '' ? $noHp : null,
+                            'alamat_rumah' => $alamatRumah,
+                            'desa' => $desa,
+                            'kecamatan' => $kecamatan,
+                            'provinsi' => $provinsi,
+                            'kode_pos' => $kodePos !== '' ? $kodePos : null,
+                            'status_keluarga' => $statusKeluarga,
+                            'status_hunian' => $statusHunian,
+                            'id_warga' => $postId,
+                        ]);
 
-                if ($cekNik->fetch()) {
-                    $pesanError = 'NIK tersebut sudah terdaftar.';
+                        $pesanSukses = 'Data warga berhasil diperbarui.';
+                        $editId = 0;
+                        $idRt = $idUser = $nik = $noKk = $namaLengkap = $noHp = '';
+                        $alamatRumah = $desa = $kecamatan = $provinsi = $kodePos = '';
+                        $statusKeluarga = $statusHunian = '';
+                    }
                 } else {
-                    $stmt = $pdo->prepare('
-                        INSERT INTO warga (
-                            id_rt, id_user, nik, no_kk, nama_lengkap,
-                            no_hp, alamat_rumah, status_keluarga, status_hunian
-                        ) VALUES (
-                            :id_rt, :id_user, :nik, :no_kk, :nama_lengkap,
-                            :no_hp, :alamat_rumah, :status_keluarga, :status_hunian
-                        )
-                    ');
-                    $stmt->execute([
-                        'id_rt' => (int) $idRt,
-                        'id_user' => $idUser !== '' ? (int) $idUser : null,
-                        'nik' => $nik,
-                        'no_kk' => $noKk,
-                        'nama_lengkap' => $namaLengkap,
-                        'no_hp' => $noHp !== '' ? $noHp : null,
-                        'alamat_rumah' => $alamatRumah,
-                        'status_keluarga' => $statusKeluarga,
-                        'status_hunian' => $statusHunian,
-                    ]);
+                    $cekNik = $pdo->prepare('SELECT id_warga FROM warga WHERE nik = :nik LIMIT 1');
+                    $cekNik->execute(['nik' => $nik]);
 
-                    $pesanSukses = 'Data warga berhasil disimpan ke database.';
-                    $idRt = '';
-                    $idUser = '';
-                    $nik = '';
-                    $noKk = '';
-                    $namaLengkap = '';
-                    $noHp = '';
-                    $alamatRumah = '';
-                    $statusKeluarga = '';
-                    $statusHunian = '';
+                    if ($cekNik->fetch()) {
+                        $pesanError = 'NIK tersebut sudah terdaftar.';
+                    } else {
+                        $stmt = $pdo->prepare('
+                            INSERT INTO warga (
+                                id_rt, id_user, nik, no_kk, nama_lengkap,
+                                no_hp, alamat_rumah, desa, kecamatan, provinsi, kode_pos,
+                                status_keluarga, status_hunian
+                            ) VALUES (
+                                :id_rt, :id_user, :nik, :no_kk, :nama_lengkap,
+                                :no_hp, :alamat_rumah, :desa, :kecamatan, :provinsi, :kode_pos,
+                                :status_keluarga, :status_hunian
+                            )
+                        ');
+                        $stmt->execute([
+                            'id_rt' => (int) $idRt,
+                            'id_user' => $idUser !== '' ? (int) $idUser : null,
+                            'nik' => $nik,
+                            'no_kk' => $noKk,
+                            'nama_lengkap' => $namaLengkap,
+                            'no_hp' => $noHp !== '' ? $noHp : null,
+                            'alamat_rumah' => $alamatRumah,
+                            'desa' => $desa,
+                            'kecamatan' => $kecamatan,
+                            'provinsi' => $provinsi,
+                            'kode_pos' => $kodePos !== '' ? $kodePos : null,
+                            'status_keluarga' => $statusKeluarga,
+                            'status_hunian' => $statusHunian,
+                        ]);
+
+                        $pesanSukses = 'Data warga berhasil disimpan ke database.';
+                        $idRt = $idUser = $nik = $noKk = $namaLengkap = $noHp = '';
+                        $alamatRumah = $desa = $kecamatan = $provinsi = $kodePos = '';
+                        $statusKeluarga = $statusHunian = '';
+                    }
                 }
-            }
-        } catch (PDOException $e) {
-            if ($e->getCode() === '23000') {
-                $pesanError = 'NIK atau akun user tersebut sudah terdaftar.';
-            } else {
-                $pesanError = 'Gagal menyimpan data: ' . $e->getMessage();
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    $pesanError = 'NIK atau akun user tersebut sudah terdaftar.';
+                } else {
+                    $pesanError = 'Gagal menyimpan data: ' . $e->getMessage();
+                }
             }
         }
     }
@@ -320,7 +353,7 @@ $labelHunian = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Data Warga</title>
-    <link rel="stylesheet" href="../assets/css/warga.css?v=3">
+    <link rel="stylesheet" href="../assets/css/warga.css?v=5">
 </head>
 <body class="dash-body">
     <div class="dash-wrapper">
@@ -331,7 +364,7 @@ $labelHunian = [
                 <span class="dash-kicker">Master Data Kependudukan</span>
                 <h1 class="dash-title"><?= $editId > 0 ? 'Edit Data Warga' : 'Data Warga' ?></h1>
                 <p class="dash-subtitle">
-                    Kelola biodata warga, wilayah RT/RW, status keluarga &amp; hunian, serta akun terhubung
+                    Kelola biodata warga, wilayah RT/RW, alamat rumah, status keluarga &amp; hunian, serta akun terhubung
                 </p>
             </div>
 
@@ -355,6 +388,7 @@ $labelHunian = [
                 </div>
 
                 <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
                     <input type="hidden" name="aksi" value="<?= $editId > 0 ? 'update' : 'tambah' ?>">
                     <input type="hidden" name="id_warga" value="<?= $editId ?>">
 
@@ -374,7 +408,7 @@ $labelHunian = [
                     </div>
 
                     <div class="dash-form-group">
-                        <label for="id_user">Akun User (Opsional)</label>
+                        <label for="id_user">Akun User</label>
                         <select id="id_user" name="id_user">
                             <option value="">-- Tidak dihubungkan ke akun --</option>
                             <?php foreach ($daftarUsers as $usr): ?>
@@ -390,74 +424,56 @@ $labelHunian = [
 
                     <div class="dash-form-group">
                         <label for="nik">NIK *</label>
-                        <input
-                            type="text"
-                            id="nik"
-                            name="nik"
-                            maxlength="16"
-                            pattern="[0-9]{16}"
-                            value="<?= htmlspecialchars($nik) ?>"
-                            placeholder="Contoh: 3204010101010001"
-                            required
-                        >
-                        <small class="dash-help-text">16 digit angka dan harus unik.</small>
+                        <input type="text" id="nik" name="nik" maxlength="16" pattern="[0-9]{16}" value="<?= htmlspecialchars($nik) ?>" placeholder="Contoh: 3204010101010001" required>
+                        <small class="dash-help-text">16 digit angka.</small>
                     </div>
 
                     <div class="dash-form-group">
                         <label for="no_kk">No KK *</label>
-                        <input
-                            type="text"
-                            id="no_kk"
-                            name="no_kk"
-                            maxlength="16"
-                            pattern="[0-9]{16}"
-                            value="<?= htmlspecialchars($noKk) ?>"
-                            placeholder="Contoh: 3204010101010002"
-                            required
-                        >
+                        <input type="text" id="no_kk" name="no_kk" maxlength="16" pattern="[0-9]{16}" value="<?= htmlspecialchars($noKk) ?>" placeholder="Contoh: 3204010101010002" required>
                         <small class="dash-help-text">16 digit angka.</small>
                     </div>
 
                     <div class="dash-form-group">
                         <label for="nama_lengkap">Nama Lengkap *</label>
-                        <input
-                            type="text"
-                            id="nama_lengkap"
-                            name="nama_lengkap"
-                            maxlength="120"
-                            value="<?= htmlspecialchars($namaLengkap) ?>"
-                            placeholder="Nama lengkap sesuai KTP"
-                            required
-                        >
+                        <input type="text" id="nama_lengkap" name="nama_lengkap" maxlength="120" value="<?= htmlspecialchars($namaLengkap) ?>" placeholder="Nama lengkap sesuai KTP" required>
                     </div>
 
                     <div class="dash-form-group">
                         <label for="no_hp">No HP</label>
-                        <input
-                            type="text"
-                            id="no_hp"
-                            name="no_hp"
-                            maxlength="20"
-                            value="<?= htmlspecialchars($noHp) ?>"
-                            placeholder="Contoh: 081234567890"
-                        >
+                        <input type="text" id="no_hp" name="no_hp" maxlength="20" value="<?= htmlspecialchars($noHp) ?>" placeholder="Contoh: 081234567890">
                     </div>
 
                     <div class="dash-form-group">
-                        <label for="alamat_rumah">Alamat Lengkap *</label>
-                        <textarea
-                            id="alamat_rumah"
-                            name="alamat_rumah"
-                            rows="3"
-                            placeholder="Alamat lengkap rumah"
-                            required
-                        ><?= htmlspecialchars($alamatRumah) ?></textarea>
+                        <label for="alamat_rumah">Alamat Rumah *</label>
+                        <textarea id="alamat_rumah" name="alamat_rumah" rows="3" placeholder="Contoh: Jl. Melati No. 10, Blok B2" required><?= htmlspecialchars($alamatRumah) ?></textarea>
+                        <small class="dash-help-text">Nama jalan, nomor rumah, atau blok.</small>
+                    </div>
+
+                    <div class="dash-form-group">
+                        <label for="desa">Desa / Kelurahan *</label>
+                        <input type="text" id="desa" name="desa" maxlength="100" value="<?= htmlspecialchars($desa) ?>" placeholder="Contoh: Pamekaran" required>
+                    </div>
+
+                    <div class="dash-form-group">
+                        <label for="kecamatan">Kecamatan *</label>
+                        <input type="text" id="kecamatan" name="kecamatan" maxlength="100" value="<?= htmlspecialchars($kecamatan) ?>" placeholder="Contoh: Soreang" required>
+                    </div>
+
+                    <div class="dash-form-group">
+                        <label for="provinsi">Provinsi *</label>
+                        <input type="text" id="provinsi" name="provinsi" maxlength="100" value="<?= htmlspecialchars($provinsi) ?>" placeholder="Contoh: Jawa Barat" required>
+                    </div>
+
+                    <div class="dash-form-group">
+                        <label for="kode_pos">Kode Pos</label>
+                        <input type="text" id="kode_pos" name="kode_pos" maxlength="5" pattern="[0-9]{5}" value="<?= htmlspecialchars($kodePos) ?>" placeholder="Contoh: 40912">
                     </div>
 
                     <div class="dash-form-group">
                         <label for="status_keluarga">Status Keluarga *</label>
                         <select id="status_keluarga" name="status_keluarga" required>
-                            <option value="">-- Pilih Status Keluarga --</option>
+                            <option value="">-- Pilih Status --</option>
                             <option value="kepala_keluarga" <?= $statusKeluarga === 'kepala_keluarga' ? 'selected' : '' ?>>Kepala Keluarga</option>
                             <option value="istri" <?= $statusKeluarga === 'istri' ? 'selected' : '' ?>>Istri</option>
                             <option value="anak" <?= $statusKeluarga === 'anak' ? 'selected' : '' ?>>Anak</option>
@@ -468,7 +484,7 @@ $labelHunian = [
                     <div class="dash-form-group">
                         <label for="status_hunian">Status Hunian *</label>
                         <select id="status_hunian" name="status_hunian" required>
-                            <option value="">-- Pilih Status Hunian --</option>
+                            <option value="">-- Pilih Status --</option>
                             <option value="tetap" <?= $statusHunian === 'tetap' ? 'selected' : '' ?>>Tetap</option>
                             <option value="kontrak" <?= $statusHunian === 'kontrak' ? 'selected' : '' ?>>Kontrak</option>
                         </select>
@@ -495,7 +511,7 @@ $labelHunian = [
                         <p class="dash-card-caption">Seluruh data kependudukan warga yang terdaftar di sistem</p>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <a href="import_data.php" class="dash-btn-cancel">Import CSV</a>
+                        <a href="import_data.php" class="dash-btn-cancel">Import Data</a>
                         <span class="dash-card-tag"><?= count($daftarWarga) ?> Data</span>
                     </div>
                 </div>
@@ -514,13 +530,17 @@ $labelHunian = [
                                 <th>No HP</th>
                                 <th>Akun User</th>
                                 <th>Alamat Rumah</th>
+                                <th>Desa</th>
+                                <th>Kecamatan</th>
+                                <th>Provinsi</th>
+                                <th>Kode Pos</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($daftarWarga)): ?>
                                 <tr>
-                                    <td colspan="11" class="dash-table-empty">Belum ada data warga.</td>
+                                    <td colspan="15" class="dash-table-empty">Belum ada data warga.</td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($daftarWarga as $index => $warga): ?>
@@ -535,13 +555,23 @@ $labelHunian = [
                                         <td><?= htmlspecialchars($warga['no_hp'] ?? '-') ?></td>
                                         <td><?= htmlspecialchars($warga['username'] ?? '-') ?></td>
                                         <td><?= htmlspecialchars($warga['alamat_rumah']) ?></td>
+                                        <td><?= htmlspecialchars($warga['desa'] ?? '-') ?></td>
+                                        <td><?= htmlspecialchars($warga['kecamatan'] ?? '-') ?></td>
+                                        <td><?= htmlspecialchars($warga['provinsi'] ?? '-') ?></td>
+                                        <td><?= htmlspecialchars($warga['kode_pos'] ?? '-') ?></td>
                                         <td class="dash-aksi-cell">
                                             <a href="warga.php?edit=<?= (int) $warga['id_warga'] ?>" class="dash-btn-sm dash-btn-edit">Edit</a>
-                                            <a
-                                                href="warga.php?hapus=<?= (int) $warga['id_warga'] ?>"
-                                                class="dash-btn-sm dash-btn-delete"
-                                                onclick="return confirm('Yakin ingin menghapus data warga ini?');"
-                                            >Hapus</a>
+                                            <form
+                                                method="POST"
+                                                action=""
+                                                style="display:inline;"
+                                                onsubmit="return confirm('Yakin ingin menghapus data warga ini?');"
+                                            >
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                                <input type="hidden" name="aksi" value="hapus">
+                                                <input type="hidden" name="id_warga" value="<?= (int) $warga['id_warga'] ?>">
+                                                <button type="submit" class="dash-btn-sm dash-btn-delete">Hapus</button>
+                                            </form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

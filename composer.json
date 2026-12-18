@@ -1,5 +1,10 @@
 {
     "require": {
         "phpoffice/phpspreadsheet": "^5.13"
+    },
+    "config": {
+        "platform": {
+            "php": "8.2.12"
+        }
     }
 }

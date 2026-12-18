@@ -415,8 +415,8 @@
 .dash-table-warga td:nth-child(6),
 .dash-table-warga th:nth-child(7),
 .dash-table-warga td:nth-child(7),
-.dash-table-warga th:nth-child(11),
-.dash-table-warga td:nth-child(11) {
+.dash-table-warga th:nth-child(15),
+.dash-table-warga td:nth-child(15) {
     text-align: center;
 }
 
@@ -425,12 +425,18 @@
 }
 
 .dash-btn-sm {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     text-decoration: none;
+    border: none;
     padding: 6px 12px;
     border-radius: 8px;
     font-size: 12.5px;
     font-weight: 700;
+    font-family: inherit;
+    line-height: 1.2;
+    cursor: pointer;
     transition: transform 0.14s ease, filter 0.18s ease, background-color 0.18s ease;
 }
 
@@ -451,6 +457,13 @@
 .dash-btn-delete {
     background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
     color: #ffffff;
+}
+
+button.dash-btn-sm {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    line-height: 1.2;
 }
 
 @media (max-width: 768px) {

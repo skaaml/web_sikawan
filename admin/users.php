@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../auth_check.php';
-require_role(['admin'], '../login.php', '../warga_dashboard.php');
+require_role(['admin'], '../login.php', '../warga/dashboard.php');
 require_once __DIR__ . '/../config/database.php';
 
 $pesanSukses = '';

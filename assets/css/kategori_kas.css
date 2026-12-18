@@ -355,6 +355,7 @@
 .dash-table-responsive {
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     border-radius: 14px;
     border: 1px solid #e2c99f;
     background-color: #ffffff;
@@ -411,7 +412,16 @@
 }
 
 .dash-aksi-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     white-space: nowrap;
+}
+
+.dash-aksi-cell form {
+    margin: 0;
+    display: inline-flex;
 }
 
 .dash-btn-sm {
@@ -427,10 +437,6 @@
 .dash-btn-sm:hover {
     transform: translateY(-1px);
     filter: brightness(1.03);
-}
-
-.dash-btn-sm + .dash-btn-sm {
-    margin-left: 6px;
 }
 
 .dash-btn-edit {

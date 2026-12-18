@@ -1,7 +1,11 @@
 <?php
 require_once __DIR__ . '/../auth_check.php';
-require_role(['admin'], '../login.php', '../warga_dashboard.php');
+require_role(['admin'], '../login.php', '../warga/dashboard.php');
 require_once __DIR__ . '/../config/database.php';
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 
 $pesanSukses = '';
 $pesanError = '';
@@ -32,134 +36,148 @@ if (isset($_GET['edit']) && ctype_digit($_GET['edit'])) {
     }
 }
 
-//Proses Hapus Data
-if (isset($_GET['hapus']) && ctype_digit($_GET['hapus'])) {
-    $hapusId = (int) $_GET['hapus'];
-    try {
-        $stmtHapus = $pdo->prepare('DELETE FROM kategori_kas WHERE id_kategori = :id_kategori');
-        $stmtHapus->execute(['id_kategori' => $hapusId]);
-
-        if ($stmtHapus->rowCount() > 0) {
-            header('Location: kategori_kas.php?status=deleted');
-            exit;
-        }
-        $pesanError = 'Data kategori kas tidak ditemukan atau sudah dihapus.';
-    } catch (PDOException $e) {
-        if ($e->getCode() === '23000') {
-            $pesanError = 'Kategori kas tidak bisa dihapus karena masih dipakai pada tagihan iuran atau transaksi kas.';
-        } else {
-            $pesanError = 'Gagal menghapus data kategori kas: ' . $e->getMessage();
-        }
-    }
-}
-
 if (isset($_GET['status']) && $_GET['status'] === 'deleted') {
     $pesanSukses = 'Data kategori kas berhasil dihapus.';
 }
 
-//Proses Simpan (Tambah Baru/Update)
+// Proses POST (Hapus / Tambah / Update)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $aksi = $_POST['aksi'] ?? 'tambah';
-    $postId = isset($_POST['id_kategori']) && ctype_digit($_POST['id_kategori']) ? (int) $_POST['id_kategori'] : 0;
-
-    $namaKategori = trim($_POST['nama_kategori'] ?? '');
-    $tipe = trim($_POST['tipe'] ?? '');
-    $cakupan = trim($_POST['cakupan'] ?? '');
-    $nominalDefault = trim($_POST['nominal_default'] ?? '');
-
-    if ($aksi === 'update' && $postId > 0) {
-        $editId = $postId;
-    }
-
-    if ($namaKategori === '' || $tipe === '' || $cakupan === '' || $nominalDefault === '') {
-        $pesanError = 'Nama Kategori, Tipe, Cakupan, dan Nominal Default wajib diisi.';
-    } elseif (mb_strlen($namaKategori) > 100) {
-        $pesanError = 'Nama Kategori maksimal 100 karakter.';
-    } elseif (!in_array($tipe, $allowedTipe, true)) {
-        $pesanError = 'Tipe kategori tidak valid.';
-    } elseif (!in_array($cakupan, $allowedCakupan, true)) {
-        $pesanError = 'Cakupan kategori tidak valid.';
-    } elseif (!is_numeric($nominalDefault) || (float) $nominalDefault < 0) {
-        $pesanError = 'Nominal default harus berupa angka yang valid (0 atau lebih).';
+    $token = $_POST['csrf_token'] ?? '';
+    if (!hash_equals($_SESSION['csrf_token'], $token)) {
+        $pesanError = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
     } else {
-        try {
-            if ($aksi === 'update' && $postId > 0) {
-                $cek = $pdo->prepare('
-                    SELECT id_kategori FROM kategori_kas
-                    WHERE nama_kategori = :nama_kategori
-                      AND tipe = :tipe
-                      AND cakupan = :cakupan
-                      AND id_kategori != :id_kategori
-                    LIMIT 1
-                ');
-                $cek->execute([
-                    'nama_kategori' => $namaKategori,
-                    'tipe' => $tipe,
-                    'cakupan' => $cakupan,
-                    'id_kategori' => $postId,
-                ]);
+        $aksi = $_POST['aksi'] ?? 'tambah';
 
-                if ($cek->fetch()) {
-                    $pesanError = 'Kategori kas dengan tipe dan cakupan tersebut sudah terdaftar.';
-                } else {
-                    $stmt = $pdo->prepare('
-                        UPDATE kategori_kas
-                        SET nama_kategori = :nama_kategori,
-                            tipe = :tipe,
-                            cakupan = :cakupan,
-                            nominal_default = :nominal_default
-                        WHERE id_kategori = :id_kategori
-                    ');
-                    $stmt->execute([
-                        'nama_kategori' => $namaKategori,
-                        'tipe' => $tipe,
-                        'cakupan' => $cakupan,
-                        'nominal_default' => (float) $nominalDefault,
-                        'id_kategori' => $postId,
-                    ]);
+        if ($aksi === 'hapus') {
+            $hapusId = isset($_POST['id_kategori']) && ctype_digit($_POST['id_kategori'])
+                ? (int) $_POST['id_kategori']
+                : 0;
 
-                    $pesanSukses = 'Data kategori kas berhasil diperbarui.';
-                    $editId = 0;
-                    $namaKategori = '';
-                    $tipe = '';
-                    $cakupan = '';
-                    $nominalDefault = '';
+            if ($hapusId > 0) {
+                try {
+                    $stmtHapus = $pdo->prepare('DELETE FROM kategori_kas WHERE id_kategori = :id_kategori');
+                    $stmtHapus->execute(['id_kategori' => $hapusId]);
+
+                    if ($stmtHapus->rowCount() > 0) {
+                        header('Location: kategori_kas.php?status=deleted');
+                        exit;
+                    }
+                    $pesanError = 'Data kategori kas tidak ditemukan atau sudah dihapus.';
+                } catch (PDOException $e) {
+                    if ($e->getCode() === '23000') {
+                        $pesanError = 'Kategori kas tidak bisa dihapus karena masih dipakai pada tagihan iuran atau transaksi kas.';
+                    } else {
+                        $pesanError = 'Gagal menghapus data kategori kas: ' . $e->getMessage();
+                    }
                 }
             } else {
-                $cek = $pdo->prepare('
-                    SELECT id_kategori FROM kategori_kas
-                    WHERE nama_kategori = :nama_kategori AND tipe = :tipe AND cakupan = :cakupan
-                    LIMIT 1
-                ');
-                $cek->execute([
-                    'nama_kategori' => $namaKategori,
-                    'tipe' => $tipe,
-                    'cakupan' => $cakupan,
-                ]);
+                $pesanError = 'ID kategori kas tidak valid.';
+            }
+        } else {
+            $postId = isset($_POST['id_kategori']) && ctype_digit($_POST['id_kategori'])
+                ? (int) $_POST['id_kategori']
+                : 0;
 
-                if ($cek->fetch()) {
-                    $pesanError = 'Kategori kas dengan tipe dan cakupan tersebut sudah terdaftar.';
-                } else {
-                    $stmt = $pdo->prepare('
-                        INSERT INTO kategori_kas (nama_kategori, tipe, cakupan, nominal_default)
-                        VALUES (:nama_kategori, :tipe, :cakupan, :nominal_default)
-                    ');
-                    $stmt->execute([
-                        'nama_kategori' => $namaKategori,
-                        'tipe' => $tipe,
-                        'cakupan' => $cakupan,
-                        'nominal_default' => (float) $nominalDefault,
-                    ]);
+            $namaKategori = trim($_POST['nama_kategori'] ?? '');
+            $tipe = trim($_POST['tipe'] ?? '');
+            $cakupan = trim($_POST['cakupan'] ?? '');
+            $nominalDefault = trim($_POST['nominal_default'] ?? '');
 
-                    $pesanSukses = 'Data Kategori Kas berhasil disimpan ke database.';
-                    $namaKategori = '';
-                    $tipe = '';
-                    $cakupan = '';
-                    $nominalDefault = '';
+            if ($aksi === 'update' && $postId > 0) {
+                $editId = $postId;
+            }
+
+            if ($namaKategori === '' || $tipe === '' || $cakupan === '' || $nominalDefault === '') {
+                $pesanError = 'Nama Kategori, Tipe, Cakupan, dan Nominal Default wajib diisi.';
+            } elseif (mb_strlen($namaKategori) > 100) {
+                $pesanError = 'Nama Kategori maksimal 100 karakter.';
+            } elseif (!in_array($tipe, $allowedTipe, true)) {
+                $pesanError = 'Tipe kategori tidak valid.';
+            } elseif (!in_array($cakupan, $allowedCakupan, true)) {
+                $pesanError = 'Cakupan kategori tidak valid.';
+            } elseif (!is_numeric($nominalDefault) || (float) $nominalDefault < 0) {
+                $pesanError = 'Nominal default harus berupa angka yang valid (0 atau lebih).';
+            } else {
+                try {
+                    if ($aksi === 'update' && $postId > 0) {
+                        $cek = $pdo->prepare('
+                            SELECT id_kategori FROM kategori_kas
+                            WHERE nama_kategori = :nama_kategori
+                              AND tipe = :tipe
+                              AND cakupan = :cakupan
+                              AND id_kategori != :id_kategori
+                            LIMIT 1
+                        ');
+                        $cek->execute([
+                            'nama_kategori' => $namaKategori,
+                            'tipe' => $tipe,
+                            'cakupan' => $cakupan,
+                            'id_kategori' => $postId,
+                        ]);
+
+                        if ($cek->fetch()) {
+                            $pesanError = 'Kategori kas dengan tipe dan cakupan tersebut sudah terdaftar.';
+                        } else {
+                            $stmt = $pdo->prepare('
+                                UPDATE kategori_kas
+                                SET nama_kategori = :nama_kategori,
+                                    tipe = :tipe,
+                                    cakupan = :cakupan,
+                                    nominal_default = :nominal_default
+                                WHERE id_kategori = :id_kategori
+                            ');
+                            $stmt->execute([
+                                'nama_kategori' => $namaKategori,
+                                'tipe' => $tipe,
+                                'cakupan' => $cakupan,
+                                'nominal_default' => (float) $nominalDefault,
+                                'id_kategori' => $postId,
+                            ]);
+
+                            $pesanSukses = 'Data kategori kas berhasil diperbarui.';
+                            $editId = 0;
+                            $namaKategori = '';
+                            $tipe = '';
+                            $cakupan = '';
+                            $nominalDefault = '';
+                        }
+                    } else {
+                        $cek = $pdo->prepare('
+                            SELECT id_kategori FROM kategori_kas
+                            WHERE nama_kategori = :nama_kategori AND tipe = :tipe AND cakupan = :cakupan
+                            LIMIT 1
+                        ');
+                        $cek->execute([
+                            'nama_kategori' => $namaKategori,
+                            'tipe' => $tipe,
+                            'cakupan' => $cakupan,
+                        ]);
+
+                        if ($cek->fetch()) {
+                            $pesanError = 'Kategori kas dengan tipe dan cakupan tersebut sudah terdaftar.';
+                        } else {
+                            $stmt = $pdo->prepare('
+                                INSERT INTO kategori_kas (nama_kategori, tipe, cakupan, nominal_default)
+                                VALUES (:nama_kategori, :tipe, :cakupan, :nominal_default)
+                            ');
+                            $stmt->execute([
+                                'nama_kategori' => $namaKategori,
+                                'tipe' => $tipe,
+                                'cakupan' => $cakupan,
+                                'nominal_default' => (float) $nominalDefault,
+                            ]);
+
+                            $pesanSukses = 'Data Kategori Kas berhasil disimpan ke database.';
+                            $namaKategori = '';
+                            $tipe = '';
+                            $cakupan = '';
+                            $nominalDefault = '';
+                        }
+                    }
+                } catch (PDOException $e) {
+                    $pesanError = 'Gagal menyimpan data: ' . $e->getMessage();
                 }
             }
-        } catch (PDOException $e) {
-            $pesanError = 'Gagal menyimpan data: ' . $e->getMessage();
         }
     }
 }
@@ -207,6 +225,7 @@ $daftarKategori = $pdo->query('SELECT * FROM kategori_kas ORDER BY id_kategori A
                 </div>
 
                 <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
                     <input type="hidden" name="aksi" value="<?= $editId > 0 ? 'update' : 'tambah' ?>">
                     <input type="hidden" name="id_kategori" value="<?= $editId ?>">
 
@@ -305,11 +324,17 @@ $daftarKategori = $pdo->query('SELECT * FROM kategori_kas ORDER BY id_kategori A
                                         <td>Rp <?= number_format((float) $kas['nominal_default'], 0, ',', '.') ?></td>
                                         <td class="dash-aksi-cell">
                                             <a href="kategori_kas.php?edit=<?= (int) $kas['id_kategori'] ?>" class="dash-btn-sm dash-btn-edit">Edit</a>
-                                            <a
-                                                href="kategori_kas.php?hapus=<?= (int) $kas['id_kategori'] ?>"
-                                                class="dash-btn-sm dash-btn-delete"
-                                                onclick="return confirm('Yakin ingin menghapus data kategori kas ini?');"
-                                            >Hapus</a>
+                                            <form
+                                                method="POST"
+                                                action=""
+                                                style="display:inline;"
+                                                onsubmit="return confirm('Yakin ingin menghapus data kategori kas ini?');"
+                                            >
+                                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                                <input type="hidden" name="aksi" value="hapus">
+                                                <input type="hidden" name="id_kategori" value="<?= (int) $kas['id_kategori'] ?>">
+                                                <button type="submit" class="dash-btn-sm dash-btn-delete" style="border:none; cursor:pointer; font-family:inherit;">Hapus</button>
+                                            </form>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

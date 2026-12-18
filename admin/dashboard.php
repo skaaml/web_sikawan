@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../auth_check.php';
-require_role(['admin'], '../login.php', '../warga_dashboard.php');
+require_role(['admin'], '../login.php', '../warga/dashboard.php');
 require_once __DIR__ . '/../config/database.php';
 
 $totalRw = (int) $pdo->query('SELECT COUNT(*) FROM rw')->fetchColumn();
@@ -59,7 +59,7 @@ if (isset($_SESSION['id_user']) && ctype_digit((string) $_SESSION['id_user'])) {
                     </p>
                 </div>
                 <p class="dash-subtitle dash-mt-12">
-                    Kendali utama data wilayah, kependudukan, dan akun SIKAWAN.
+                    Kendali utama data wilayah, kependudukan, akun, dan keuangan SIKAWAN.
                 </p>
             </div>
 
@@ -130,6 +130,26 @@ if (isset($_SESSION['id_user']) && ctype_digit((string) $_SESSION['id_user'])) {
                             <span class="dash-quick-arrow" aria-hidden="true">→</span>
                         </div>
                         <span class="dash-quick-desc">Rekap data kependudukan</span>
+                    </a>
+                </div>
+            </section>
+
+            <section class="dash-card">
+                <div class="dash-card-top">
+                    <div>
+                        <h2 class="dash-section-title">Keuangan RT / RW</h2>
+                        <p class="dash-card-caption">Tagihan iuran, verifikasi pembayaran, kas &amp; laporan</p>
+                    </div>
+                    <span class="dash-card-tag">1 Modul</span>
+                </div>
+
+                <div class="dash-quick-grid">
+                    <a href="tagihan_iuran.php" class="dash-quick-card">
+                        <div class="dash-quick-head">
+                            <span class="dash-quick-title">Tagihan Iuran</span>
+                            <span class="dash-quick-arrow" aria-hidden="true">→</span>
+                        </div>
+                        <span class="dash-quick-desc">Generate tagihan massal &amp; pantau status iuran</span>
                     </a>
                 </div>
             </section>

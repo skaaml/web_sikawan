@@ -1,0 +1,175 @@
+/* Override khusus halaman Tagihan Iuran (dimuat setelah dashboard.css) */
+.dash-form-group input[type="text"],
+.dash-form-group input[type="number"],
+.dash-form-group input[type="date"],
+.dash-form-group select,
+.dash-form-group textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border: 1px solid #d6be93;
+    border-radius: 11px;
+    font-size: 14px;
+    font-family: inherit;
+    background-color: #ffffff;
+    color: #0f172a;
+}
+
+.dash-filter-links {
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.dash-filter-links a {
+    text-decoration: none;
+    color: #8c5e20;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background-color: #f6e7c8;
+    border: 1px solid #e2c796;
+    transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.dash-filter-links a:hover,
+.dash-filter-links a.is-active {
+    background: linear-gradient(135deg, #c68a35 0%, #a56e22 100%);
+    color: #ffffff;
+    border-color: #a56e22;
+}
+
+.dash-table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 14px;
+    border: 1px solid #e2c99f;
+    background-color: #ffffff;
+}
+
+.dash-table-tagihan {
+    width: 100%;
+    min-width: 920px;
+    border-collapse: collapse;
+}
+
+.dash-table-tagihan th,
+.dash-table-tagihan td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #efe2c8;
+    font-size: 13.5px;
+    vertical-align: middle;
+}
+
+.dash-table-tagihan th {
+    background-color: #f6e7c8;
+    color: #7c5015;
+    font-weight: 700;
+    font-size: 12.5px;
+    border-bottom: 1px solid #dec292;
+    text-align: left;
+}
+
+.dash-table-tagihan th:nth-child(1),
+.dash-table-tagihan td:nth-child(1),
+.dash-table-tagihan th:nth-child(3),
+.dash-table-tagihan td:nth-child(3),
+.dash-table-tagihan th:nth-child(5),
+.dash-table-tagihan td:nth-child(5),
+.dash-table-tagihan th:nth-child(7),
+.dash-table-tagihan td:nth-child(7),
+.dash-table-tagihan th:nth-child(8),
+.dash-table-tagihan td:nth-child(8),
+.dash-table-tagihan th:nth-child(9),
+.dash-table-tagihan td:nth-child(9) {
+    text-align: center;
+}
+
+.dash-table-tagihan td:nth-child(6) {
+    white-space: nowrap;
+}
+
+.dash-table-empty {
+    text-align: center !important;
+    color: #64748b;
+    padding: 22px 14px !important;
+}
+
+.dash-aksi-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.dash-aksi-cell form {
+    margin: 0;
+    display: inline-flex;
+}
+
+/* Paksa warna tombol Edit & Hapus biar tidak pucat / ketimpa dashboard.css */
+.dash-aksi-cell .dash-btn-sm,
+.dash-aksi-cell button.dash-btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-family: inherit;
+    border: none;
+    cursor: pointer;
+    box-shadow: none;
+    outline: none;
+}
+
+.dash-aksi-cell .dash-btn-edit {
+    background: linear-gradient(135deg, #c68a35 0%, #a56e22 100%) !important;
+    color: #ffffff !important;
+}
+
+.dash-aksi-cell .dash-btn-delete {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    color: #ffffff !important;
+}
+
+.dash-aksi-cell .dash-btn-sm:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+}
+
+.dash-status-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dash-status-belum_bayar {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+.dash-status-menunggak {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.dash-status-lunas {
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}

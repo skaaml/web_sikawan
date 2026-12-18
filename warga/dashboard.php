@@ -16,16 +16,8 @@ if ($userId <= 0) {
 $pesanSukses = '';
 $pesanError = '';
 
-if (isset($_GET['status'])) {
-    if ($_GET['status'] === 'saved') {
-        $pesanSukses = 'Data kependudukan Anda berhasil disimpan dan terhubung dengan akun.';
-    } elseif ($_GET['status'] === 'updated') {
-        $pesanSukses = 'Data kependudukan Anda berhasil diperbarui.';
-    } elseif ($_GET['status'] === 'deleted') {
-        $pesanSukses = 'Data kependudukan Anda berhasil dihapus.';
-    } elseif ($_GET['status'] === 'akun_updated') {
-        $pesanSukses = 'Informasi akun Anda berhasil diperbarui.';
-    }
+if (isset($_GET['status']) && $_GET['status'] === 'akun_updated') {
+    $pesanSukses = 'Informasi akun Anda berhasil diperbarui.';
 }
 
 try {
@@ -101,7 +93,7 @@ if ($profilWarga) {
 
         <main class="dash-container">
             <div class="dash-page-heading">
-                <span class="dash-kicker">Layanan Mandiri Warga</span>
+                <span class="dash-kicker">Informasi Warga</span>
                 <h1 class="dash-title">Dashboard</h1>
                 <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-top:4px;">
                     <?php if ($fotoProfilUrl !== ''): ?>
@@ -112,7 +104,7 @@ if ($profilWarga) {
                     </p>
                 </div>
                 <p class="dash-subtitle dash-mt-12">
-                    Kelola data kependudukan &amp; keamanan akun Anda dengan mudah di SIKAWAN.
+                    Pantau data kependudukan &amp; kelola keamanan akun Anda dengan mudah di SIKAWAN.
                 </p>
             </div>
 
@@ -130,7 +122,7 @@ if ($profilWarga) {
                         <h2 class="dash-section-title">Ringkasan Kependudukan</h2>
                         <p class="dash-card-caption">Identitas lingkungan &amp; status kelengkapan data Anda</p>
                     </div>
-                    <span class="dash-card-tag"><?= $profilWarga ? 'Data Lengkap' : 'Belum Lengkap' ?></span>
+                    <span class="dash-card-tag"><?= $profilWarga ? 'Data Terdaftar' : 'Belum Terdaftar' ?></span>
                 </div>
 
                 <?php if ($profilWarga): ?>
@@ -184,7 +176,7 @@ if ($profilWarga) {
                     </div>
                 <?php else: ?>
                     <div class="dash-alert-warning">
-                        Data kependudukan Anda belum terisi. Klik kartu <strong>Data Kependudukan</strong> di bawah untuk melengkapi data diri Anda.
+                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin melalui fitur chat untuk pendataan.
                     </div>
                 <?php endif; ?>
             </section>
@@ -193,7 +185,7 @@ if ($profilWarga) {
                 <div class="dash-card-top">
                     <div>
                         <h2 class="dash-section-title">Akses Cepat</h2>
-                        <p class="dash-card-caption">Kelola profil kependudukan dan pengaturan akun</p>
+                        <p class="dash-card-caption">Lihat data kependudukan dan pengaturan akun</p>
                     </div>
                     <span class="dash-card-tag">2 Menu</span>
                 </div>
@@ -201,11 +193,11 @@ if ($profilWarga) {
                 <div class="dash-quick-grid">
                     <a href="data.php" class="dash-quick-card">
                         <div class="dash-quick-head">
-                            <span class="dash-quick-title"><?= $profilWarga ? 'Edit Data Kependudukan' : 'Data Kependudukan' ?></span>
+                            <span class="dash-quick-title">Data Kependudukan</span>
                             <span class="dash-quick-arrow" aria-hidden="true">→</span>
                         </div>
                         <span class="dash-quick-desc">
-                            <?= $profilWarga ? 'Perbarui NIK, No KK, alamat &amp; status kependudukan Anda' : 'Isi data diri, alamat rumah, dan wilayah RT/RW Anda' ?>
+                            Lihat informasi lengkap data kependudukan Anda
                         </span>
                     </a>
 
@@ -223,12 +215,12 @@ if ($profilWarga) {
                 <div class="dash-card-top" style="margin-bottom:8px;">
                     <div>
                         <h2 class="dash-section-title">Informasi &amp; Privasi</h2>
-                        <p class="dash-card-caption">Keamanan data layanan mandiri warga SIKAWAN</p>
+                        <p class="dash-card-caption">Keamanan data kependudukan SIKAWAN</p>
                     </div>
                     <span class="dash-card-tag">Info</span>
                 </div>
                 <p class="dash-muted">
-                    Pastikan informasi kependudukan sesuai dengan dokumen resmi agar pendataan warga berjalan akurat. NIK dan No KK disembunyikan secara otomatis di dashboard dan hanya ditampilkan saat Anda memilih opsi tampilkan.
+                    Data kependudukan hanya dapat diubah oleh Admin. Jika terdapat kesalahan atau perubahan data, silakan hubungi Admin melalui fitur chat agar dapat diperbarui. NIK dan No KK disembunyikan secara otomatis di dashboard dan hanya ditampilkan saat Anda memilih opsi tampilkan.
                 </p>
             </section>
         </main>

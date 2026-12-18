@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../auth_check.php';
-require_role(['admin'], '../login.php', '../warga_dashboard.php');
+require_role(['admin'], '../login.php', '../warga/dashboard.php');
 require_once __DIR__ . '/../config/database.php';
 
 $pesanSukses = '';
@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $statusKeluarga === '' ||
         $statusHunian === ''
     ) {
-        $pesanError = 'RT, NIK, No KK, Nama Lengkap, Alamat Rumah, Status Keluarga, dan Status Hunian wajib diisi.';
+        $pesanError = 'RT, NIK, No KK, Nama Lengkap, Alamat Lengkap, Status Keluarga, dan Status Hunian wajib diisi.';
     } elseif (!ctype_digit($idRt)) {
         $pesanError = 'Data RT tidak valid.';
     } elseif ($idUser !== '' && !ctype_digit($idUser)) {
@@ -444,7 +444,7 @@ $labelHunian = [
                     </div>
 
                     <div class="dash-form-group">
-                        <label for="alamat_rumah">Alamat Rumah *</label>
+                        <label for="alamat_rumah">Alamat Lengkap *</label>
                         <textarea
                             id="alamat_rumah"
                             name="alamat_rumah"
@@ -494,7 +494,10 @@ $labelHunian = [
                         <h2 class="dash-section-title">Daftar Data Warga</h2>
                         <p class="dash-card-caption">Seluruh data kependudukan warga yang terdaftar di sistem</p>
                     </div>
-                    <span class="dash-card-tag"><?= count($daftarWarga) ?> Data</span>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <a href="import_data.php" class="dash-btn-cancel">Import CSV</a>
+                        <span class="dash-card-tag"><?= count($daftarWarga) ?> Data</span>
+                    </div>
                 </div>
 
                 <div class="dash-table-responsive">

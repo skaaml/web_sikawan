@@ -3,3 +3,4 @@ Thumbs.db
 *.log
 uploads/profil/*
 !uploads/profil/.gitkeep
+vendor/

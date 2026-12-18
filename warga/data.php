@@ -82,7 +82,7 @@ if ($profilWarga) {
                 <span class="dash-kicker">Informasi Warga</span>
                 <h1 class="dash-title">Data Kependudukan</h1>
                 <p class="dash-subtitle">
-                    Informasi kependudukan Anda bersifat read-only dan dikelola oleh Admin
+                    Informasi kependudukan Anda dikelola oleh Admin
                 </p>
             </div>
 
@@ -141,6 +141,22 @@ if ($profilWarga) {
                         <div class="dash-info-item">
                             <span class="dash-info-label">Alamat Rumah</span>
                             <span class="dash-info-value"><?= htmlspecialchars($profilWarga['alamat_rumah']) ?></span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Desa / Kelurahan</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($profilWarga['desa'] ?: '-') ?></span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Kecamatan</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($profilWarga['kecamatan'] ?: '-') ?></span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Provinsi</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($profilWarga['provinsi'] ?: '-') ?></span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Kode Pos</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($profilWarga['kode_pos'] ?: '-') ?></span>
                         </div>
                     </div>
 

@@ -120,7 +120,7 @@ if ($profilWarga) {
                 <div class="dash-card-top">
                     <div>
                         <h2 class="dash-section-title">Ringkasan Kependudukan</h2>
-                        <p class="dash-card-caption">Identitas lingkungan &amp; status kelengkapan data Anda</p>
+                        <p class="dash-card-caption">Identitas &amp; status kelengkapan data Anda</p>
                     </div>
                     <span class="dash-card-tag"><?= $profilWarga ? 'Data Terdaftar' : 'Belum Terdaftar' ?></span>
                 </div>

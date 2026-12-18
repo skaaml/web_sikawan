@@ -78,6 +78,11 @@ if ($profilWarga) {
             : '••••••••••••';
     }
 }
+
+$waAdmin = '6282117700361';
+$namaWargaWa = $profilWarga['nama_lengkap'] ?? ($_SESSION['username'] ?? 'Warga');
+$teksWa = rawurlencode("Halo Admin SIKAWAN, saya {$namaWargaWa} ingin konfirmasi data kependudukan.");
+$urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -176,7 +181,7 @@ if ($profilWarga) {
                     </div>
                 <?php else: ?>
                     <div class="dash-alert-warning">
-                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin melalui fitur chat untuk pendataan.
+                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin melalui menu Kontak Admin untuk pendataan.
                     </div>
                 <?php endif; ?>
             </section>
@@ -185,9 +190,9 @@ if ($profilWarga) {
                 <div class="dash-card-top">
                     <div>
                         <h2 class="dash-section-title">Akses Cepat</h2>
-                        <p class="dash-card-caption">Lihat data kependudukan dan pengaturan akun</p>
+                        <p class="dash-card-caption">Lihat data kependudukan, pengaturan akun, dan kontak admin</p>
                     </div>
-                    <span class="dash-card-tag">2 Menu</span>
+                    <span class="dash-card-tag">3 Menu</span>
                 </div>
 
                 <div class="dash-quick-grid">
@@ -208,6 +213,16 @@ if ($profilWarga) {
                         </div>
                         <span class="dash-quick-desc">Perbarui username, email, password, serta foto profil</span>
                     </a>
+
+                    <a href="<?= htmlspecialchars($urlWaAdmin) ?>" target="_blank" rel="noopener noreferrer" class="dash-quick-card">
+                        <div class="dash-quick-head">
+                            <span class="dash-quick-title">Kontak Admin</span>
+                            <span class="dash-quick-arrow" aria-hidden="true">↗</span>
+                        </div>
+                        <span class="dash-quick-desc">
+                            Hubungi Admin via WhatsApp untuk koreksi data atau bantuan
+                        </span>
+                    </a>
                 </div>
             </section>
 
@@ -220,7 +235,7 @@ if ($profilWarga) {
                     <span class="dash-card-tag">Info</span>
                 </div>
                 <p class="dash-muted">
-                    Data kependudukan hanya dapat diubah oleh Admin. Jika terdapat kesalahan atau perubahan data, silakan hubungi Admin melalui fitur chat agar dapat diperbarui. NIK dan No KK disembunyikan secara otomatis di dashboard dan hanya ditampilkan saat Anda memilih opsi tampilkan.
+                    Data kependudukan hanya dapat diubah oleh Admin. Jika terdapat kesalahan atau perubahan data, silakan hubungi Admin melalui menu Kontak Admin agar dapat diperbarui. NIK dan No KK disembunyikan secara otomatis di dashboard dan hanya ditampilkan saat Anda memilih opsi tampilkan.
                 </p>
             </section>
         </main>

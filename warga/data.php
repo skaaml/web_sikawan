@@ -82,7 +82,7 @@ if ($profilWarga) {
                 <span class="dash-kicker">Informasi Warga</span>
                 <h1 class="dash-title">Data Kependudukan</h1>
                 <p class="dash-subtitle">
-                    Informasi kependudukan Anda dikelola oleh Admin
+                    Informasi kependudukan Anda
                 </p>
             </div>
 
@@ -162,7 +162,7 @@ if ($profilWarga) {
 
                     <div class="dash-menu-note" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
                         <span class="dash-help-text" style="margin-top:0;">
-                            Jika ada kesalahan data, hubungi Admin melalui fitur chat.
+                            Jika ada kesalahan data, hubungi Admin.
                         </span>
                         <?php if ($tampilkanSensitif): ?>
                             <a href="data.php" class="dash-help-text" style="margin-top:0; font-weight:700; color:#8c5e20; text-decoration:none;">
@@ -176,7 +176,7 @@ if ($profilWarga) {
                     </div>
                 <?php else: ?>
                     <div class="dash-alert-warning">
-                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin melalui fitur chat untuk pendataan.
+                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin.
                     </div>
                 <?php endif; ?>
 

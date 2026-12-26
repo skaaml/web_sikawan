@@ -8,6 +8,7 @@ $totalRt = (int) $pdo->query('SELECT COUNT(*) FROM rt')->fetchColumn();
 $totalWarga = (int) $pdo->query('SELECT COUNT(*) FROM warga')->fetchColumn();
 $totalUsers = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
 $userNonaktif = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE status_aktif = 'nonaktif'")->fetchColumn();
+$menungguVerifikasi = (int) $pdo->query("SELECT COUNT(*) FROM pembayaran_iuran WHERE status_verifikasi = 'menunggu'")->fetchColumn();
 
 $rawUserId = $_SESSION['user_id'] ?? ($_SESSION['id_user'] ?? '');
 $adminId = is_scalar($rawUserId) && ctype_digit((string) $rawUserId)
@@ -40,7 +41,7 @@ if (isset($_SESSION['id_user']) && ctype_digit((string) $_SESSION['id_user'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin</title>
-    <link rel="stylesheet" href="../assets/css/dashboard.css?v=16">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=19">
 </head>
 <body class="dash-body">
     <div class="dash-wrapper">
@@ -140,7 +141,7 @@ if (isset($_SESSION['id_user']) && ctype_digit((string) $_SESSION['id_user'])) {
                         <h2 class="dash-section-title">Keuangan RT / RW</h2>
                         <p class="dash-card-caption">Tagihan iuran, verifikasi pembayaran, kas &amp; laporan</p>
                     </div>
-                    <span class="dash-card-tag">1 Modul</span>
+                    <span class="dash-card-tag">2 Modul</span>
                 </div>
 
                 <div class="dash-quick-grid">
@@ -150,6 +151,18 @@ if (isset($_SESSION['id_user']) && ctype_digit((string) $_SESSION['id_user'])) {
                             <span class="dash-quick-arrow" aria-hidden="true">→</span>
                         </div>
                         <span class="dash-quick-desc">Generate tagihan massal &amp; pantau status iuran</span>
+                    </a>
+                    <a href="verifikasi_pembayaran.php" class="dash-quick-card">
+                        <div class="dash-quick-head">
+                            <span class="dash-quick-title">Verifikasi Pembayaran</span>
+                            <span class="dash-quick-arrow" aria-hidden="true">→</span>
+                        </div>
+                        <span class="dash-quick-desc">
+                            Cek bukti &amp; validasi bayar warga
+                            <?php if ($menungguVerifikasi > 0): ?>
+                                (<?= $menungguVerifikasi ?> menunggu)
+                            <?php endif; ?>
+                        </span>
                     </a>
                 </div>
             </section>

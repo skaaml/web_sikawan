@@ -15,6 +15,7 @@ $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
     <div class="dash-nav-links">
         <a href="dashboard.php" class="dash-nav-link <?= $currentPage === 'dashboard.php' ? 'is-active' : '' ?>">Dashboard</a>
         <a href="data.php" class="dash-nav-link <?= $currentPage === 'data.php' ? 'is-active' : '' ?>">Data Kependudukan</a>
+        <a href="bayar_iuran.php" class="dash-nav-link <?= $currentPage === 'bayar_iuran.php' ? 'is-active' : '' ?>">Bayar Iuran</a>
         <a href="akun.php" class="dash-nav-link <?= $currentPage === 'akun.php' ? 'is-active' : '' ?>">Akun</a>
     </div>
 

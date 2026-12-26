@@ -36,6 +36,69 @@ try {
     $pesanError = 'Gagal memuat informasi data kependudukan: ' . $e->getMessage();
 }
 
+$ringkasanTagihan = [
+    'jumlah_aktif' => 0,
+    'total_nominal_aktif' => 0,
+    'jumlah_lunas' => 0,
+];
+$tagihanAktif = [];
+
+if ($profilWarga) {
+    $idWarga = (int) $profilWarga['id_warga'];
+    try {
+        $stmtRingkasan = $pdo->prepare("
+            SELECT
+                SUM(CASE WHEN status_tagihan IN ('belum_bayar', 'menunggak') THEN 1 ELSE 0 END) AS jumlah_aktif,
+                COALESCE(SUM(CASE WHEN status_tagihan IN ('belum_bayar', 'menunggak') THEN nominal_tagihan ELSE 0 END), 0) AS total_nominal_aktif,
+                SUM(CASE WHEN status_tagihan = 'lunas' THEN 1 ELSE 0 END) AS jumlah_lunas
+            FROM tagihan_iuran
+            WHERE id_warga = :id_warga
+        ");
+        $stmtRingkasan->execute(['id_warga' => $idWarga]);
+        $rowRingkasan = $stmtRingkasan->fetch();
+        if ($rowRingkasan) {
+            $ringkasanTagihan = [
+                'jumlah_aktif' => (int) ($rowRingkasan['jumlah_aktif'] ?? 0),
+                'total_nominal_aktif' => (float) ($rowRingkasan['total_nominal_aktif'] ?? 0),
+                'jumlah_lunas' => (int) ($rowRingkasan['jumlah_lunas'] ?? 0),
+            ];
+        }
+
+        $stmtTagihan = $pdo->prepare("
+            SELECT
+                t.id_tagihan,
+                t.periode_bulan,
+                t.periode_tahun,
+                t.nominal_tagihan,
+                t.tanggal_jatuh_tempo,
+                t.status_tagihan,
+                k.nama_kategori,
+                EXISTS (
+                    SELECT 1
+                    FROM pembayaran_iuran p
+                    WHERE p.id_tagihan = t.id_tagihan
+                      AND p.status_verifikasi = 'menunggu'
+                ) AS ada_menunggu_verifikasi
+            FROM tagihan_iuran t
+            INNER JOIN kategori_kas k ON t.id_kategori = k.id_kategori
+            WHERE t.id_warga = :id_warga
+              AND t.status_tagihan IN ('belum_bayar', 'menunggak')
+            ORDER BY t.tanggal_jatuh_tempo ASC, t.periode_tahun DESC, t.periode_bulan DESC
+            LIMIT 5
+        ");
+        $stmtTagihan->execute(['id_warga' => $idWarga]);
+        $tagihanAktif = $stmtTagihan->fetchAll();
+    } catch (PDOException $e) {
+        $pesanError = $pesanError !== ''
+            ? $pesanError
+            : 'Gagal memuat ringkasan tagihan iuran: ' . $e->getMessage();
+    }
+}
+
+$jatuhTempoTerdekat = !empty($tagihanAktif)
+    ? (string) $tagihanAktif[0]['tanggal_jatuh_tempo']
+    : '-';
+
 $fotoProfilUrl = '';
 $patternFoto = glob(__DIR__ . '/../uploads/profil/user_' . $userId . '_*.*');
 if (!empty($patternFoto)) {
@@ -90,7 +153,7 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Warga</title>
-    <link rel="stylesheet" href="../assets/css/dashboard.css?v=16">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=19">
 </head>
 <body class="dash-body">
     <div class="dash-wrapper">
@@ -109,7 +172,7 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                     </p>
                 </div>
                 <p class="dash-subtitle dash-mt-12">
-                    Pantau data kependudukan &amp; kelola keamanan akun Anda dengan mudah di SIKAWAN.
+                    Pantau tagihan iuran, data kependudukan &amp; kelola keamanan akun Anda dengan mudah di SIKAWAN.
                 </p>
             </div>
 
@@ -120,6 +183,73 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
             <?php if ($pesanError !== ''): ?>
                 <div class="dash-alert-error"><?= htmlspecialchars($pesanError) ?></div>
             <?php endif; ?>
+
+            <section class="dash-card warga-bill-panel">
+                <div class="dash-card-top" style="margin-bottom:14px;">
+                    <div>
+                        <h2 class="dash-section-title">Tagihan Iuran</h2>
+                        <p class="dash-card-caption">Daftar tagihan bulanan &amp; akses cepat pembayaran</p>
+                    </div>
+                    <div class="warga-bill-header-actions">
+                        <span class="dash-card-tag"><?= $ringkasanTagihan['jumlah_aktif'] ?> Aktif</span>
+                        <?php if ($profilWarga && $ringkasanTagihan['jumlah_aktif'] > 0): ?>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <?php if (!$profilWarga): ?>
+                    <p class="dash-muted" style="margin:0;">Tagihan akan tampil setelah data kependudukan Anda terdaftar oleh Admin.</p>
+                <?php elseif (empty($tagihanAktif)): ?>
+                    <div class="warga-bill-empty">
+                        <span class="dash-muted" style="margin:0;">
+                            Tidak ada tagihan aktif saat ini. Semua kewajiban bulanan aman
+                            (<strong><?= $ringkasanTagihan['jumlah_lunas'] ?> Tagihan lunas</strong>).
+                        </span>
+                        <a href="bayar_iuran.php" class="warga-ghost-btn">Lihat Riwayat</a>
+                    </div>
+                <?php else: ?>
+                    <div class="warga-bill-list">
+                        <?php foreach ($tagihanAktif as $t): ?>
+                            <?php
+                            $statusRaw = (string) $t['status_tagihan'];
+                            $statusAman = in_array($statusRaw, ['belum_bayar', 'menunggak', 'lunas'], true) ? $statusRaw : 'belum_bayar';
+                            $menungguVerif = !empty($t['ada_menunggu_verifikasi']);
+
+                            if ($menungguVerif) {
+                                $labelStatus = 'Menunggu Verifikasi';
+                                $chipClass = 'warga-chip-belum_bayar';
+                            } else {
+                                $labelStatus = $statusAman === 'belum_bayar'
+                                    ? 'Belum Bayar'
+                                    : ($statusAman === 'menunggak' ? 'Menunggak' : 'Lunas');
+                                $chipClass = 'warga-chip-' . $statusAman;
+                            }
+                            ?>
+                            <div class="warga-bill-row">
+                                <div class="warga-bill-main">
+                                    <div class="warga-bill-title-line">
+                                        <strong class="warga-bill-name"><?= htmlspecialchars($t['nama_kategori']) ?></strong>
+                                        <span class="warga-chip <?= htmlspecialchars($chipClass) ?>"><?= htmlspecialchars($labelStatus) ?></span>
+                                    </div>
+                                    <div class="warga-bill-meta">
+                                        Periode <?= sprintf('%02d/%d', (int) $t['periode_bulan'], (int) $t['periode_tahun']) ?>
+                                        &bull; Jatuh tempo <?= htmlspecialchars($t['tanggal_jatuh_tempo']) ?>
+                                    </div>
+                                </div>
+
+                                <div class="warga-bill-side">
+                                    <span class="warga-bill-amount">Rp <?= number_format((float) $t['nominal_tagihan'], 0, ',', '.') ?></span>
+                                    <?php if ($menungguVerif): ?>
+                                        <a href="bayar_iuran.php" class="warga-ghost-btn">Cek Status</a>
+                                    <?php else: ?>
+                                        <a href="bayar_iuran.php?id_tagihan=<?= (int) $t['id_tagihan'] ?>" class="warga-pay-btn">Bayar</a>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
 
             <section class="dash-card">
                 <div class="dash-card-top">
@@ -190,12 +320,22 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                 <div class="dash-card-top">
                     <div>
                         <h2 class="dash-section-title">Akses Cepat</h2>
-                        <p class="dash-card-caption">Lihat data kependudukan, pengaturan akun, dan kontak admin</p>
+                        <p class="dash-card-caption">Bayar iuran, lihat data kependudukan, pengaturan akun, dan kontak admin</p>
                     </div>
-                    <span class="dash-card-tag">3 Menu</span>
+                    <span class="dash-card-tag">4 Menu</span>
                 </div>
 
                 <div class="dash-quick-grid">
+                    <a href="bayar_iuran.php" class="dash-quick-card">
+                        <div class="dash-quick-head">
+                            <span class="dash-quick-title">Bayar Iuran</span>
+                            <span class="dash-quick-arrow" aria-hidden="true">→</span>
+                        </div>
+                        <span class="dash-quick-desc">
+                            Cek tagihan aktif, kirim bukti bayar &amp; riwayat iuran
+                        </span>
+                    </a>
+
                     <a href="data.php" class="dash-quick-card">
                         <div class="dash-quick-head">
                             <span class="dash-quick-title">Data Kependudukan</span>

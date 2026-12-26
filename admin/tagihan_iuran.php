@@ -196,6 +196,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$pdo->exec("
+    UPDATE tagihan_iuran
+    SET status_tagihan = 'menunggak'
+    WHERE status_tagihan = 'belum_bayar'
+      AND tanggal_jatuh_tempo IS NOT NULL
+      AND tanggal_jatuh_tempo <> '0000-00-00'
+      AND tanggal_jatuh_tempo < CURDATE()
+");
 $filterStatus = $_GET['status'] ?? '';
 $sqlList = '
     SELECT t.*, w.nama_lengkap, w.nik, rt.nomor_rt, rw.nomor_rw, k.nama_kategori
@@ -346,7 +354,7 @@ $daftarTagihan = $stmtList->fetchAll();
 
                         <div class="dash-form-group">
                             <label for="tanggal_jatuh_tempo">Tanggal Jatuh Tempo *</label>
-                            <input type="date" id="tanggal_jatuh_tempo" name="tanggal_jatuh_tempo" value="<?= date('Y-m-20') ?>" required>
+                            <input type="date" id="tanggal_jatuh_tempo" name="tanggal_jatuh_tempo" value="<?= date('Y-m-d', strtotime('+7 days')) ?>" required>
                         </div>
 
                         <div class="dash-form-actions">

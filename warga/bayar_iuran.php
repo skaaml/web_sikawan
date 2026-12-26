@@ -235,7 +235,7 @@ if ($profilWarga) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bayar Iuran</title>
-    <link rel="stylesheet" href="../assets/css/dashboard.css?v=19">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=21">
 </head>
 <body class="dash-body">
     <div class="dash-wrapper">
@@ -292,12 +292,12 @@ if ($profilWarga) {
                             <h2 class="dash-section-title">Form Konfirmasi Pembayaran</h2>
                             <p class="dash-card-caption">Status awal pembayaran adalah <strong>menunggu</strong> verifikasi Admin</p>
                         </div>
-                        <span class="dash-card-tag"><?= count($tagihanAktif) ?> Tagihan Aktif</span>
+                        <span class="dash-card-tag"><?= count($tagihanAktif) ?> Tagihan</span>
                     </div>
 
                     <?php if (empty($tagihanAktif)): ?>
                         <div class="warga-bill-empty">
-                            <span class="dash-muted">Tidak ada tagihan aktif yang perlu dibayar saat ini.</span>
+                            <span class="dash-muted">Tidak ada tagihan yang perlu dibayar saat ini.</span>
                             <a href="dashboard.php" class="warga-ghost-btn">Kembali ke Dashboard</a>
                         </div>
                     <?php else: ?>
@@ -342,7 +342,7 @@ if ($profilWarga) {
 
                             <div class="dash-form-actions">
                                 <button type="submit" class="dash-btn-primary">Kirim Bukti Pembayaran</button>
-                                <a href="dashboard.php" class="dash-btn-cancel">Kembali</a>
+                                <a href="dashboard.php" class="dash-btn-cancel">Kembali ke Dashboard</a>
                             </div>
                         </form>
                     <?php endif; ?>
@@ -352,7 +352,7 @@ if ($profilWarga) {
                     <div class="dash-card-top">
                         <div>
                             <h2 class="dash-section-title">Riwayat Pembayaran</h2>
-                            <p class="dash-card-caption">Daftar konfirmasi iuran yang sudah Anda kirim</p>
+                            <p class="dash-card-caption">Daftar iuran yang sudah Anda kirim</p>
                         </div>
                         <span class="dash-card-tag"><?= count($riwayatPembayaran) ?> Data</span>
                     </div>

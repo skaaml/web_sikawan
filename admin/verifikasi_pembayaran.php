@@ -165,7 +165,7 @@ $labelStatusMap = [
             <div class="dash-page-heading">
                 <span class="dash-kicker">Keuangan RT / RW</span>
                 <h1 class="dash-title">Verifikasi Pembayaran</h1>
-                <p class="dash-subtitle">Periksa bukti transfer atau konfirmasi tunai warga sebelum tagihan dilunaskan</p>
+                <p class="dash-subtitle">Periksa bukti transfer atau konfirmasi tunai warga sebelum tagihan lunas</p>
             </div>
 
             <?php if ($pesanSukses !== ''): ?>
@@ -231,7 +231,7 @@ $labelStatusMap = [
                                             <?php if (!empty($row['bukti_bayar'])): ?>
                                                 <a href="../<?= htmlspecialchars($row['bukti_bayar']) ?>" target="_blank" rel="noopener noreferrer" class="verif-btn verif-btn-bukti">Lihat</a>
                                             <?php else: ?>
-                                                <span class="verif-sub">Tunai / Tanpa Bukti</span>
+                                                <span class="verif-sub">Tunai</span>
                                             <?php endif; ?>
                                         </td>
                                         <td>

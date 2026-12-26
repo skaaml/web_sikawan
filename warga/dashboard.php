@@ -153,7 +153,7 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Warga</title>
-    <link rel="stylesheet" href="../assets/css/dashboard.css?v=19">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=23">
 </head>
 <body class="dash-body">
     <div class="dash-wrapper">
@@ -172,7 +172,7 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                     </p>
                 </div>
                 <p class="dash-subtitle dash-mt-12">
-                    Pantau tagihan iuran, data kependudukan &amp; kelola keamanan akun Anda dengan mudah di SIKAWAN.
+                    Pantau data kependudukan, tagihan iuran &amp; kelola keamanan akun Anda dengan mudah di SIKAWAN.
                 </p>
             </div>
 
@@ -184,6 +184,84 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                 <div class="dash-alert-error"><?= htmlspecialchars($pesanError) ?></div>
             <?php endif; ?>
 
+            <section class="dash-card dash-card-soft">
+                <div class="dash-card-top" style="margin-bottom:8px;">
+                    <div>
+                        <h2 class="dash-section-title">Informasi &amp; Privasi</h2>
+                        <p class="dash-card-caption">Keamanan data kependudukan</p>
+                    </div>
+                    <span class="dash-card-tag">Info</span>
+                </div>
+                <p class="dash-muted">
+                    Data kependudukan hanya dapat diubah oleh Admin. Jika terdapat kesalahan atau perubahan data, silakan hubungi Admin melalui menu Kontak Admin agar dapat diperbarui. NIK dan No KK disembunyikan secara otomatis di dashboard dan hanya ditampilkan saat Anda memilih opsi tampilkan.
+                </p>
+            </section>
+
+            <section class="dash-card">
+                <div class="dash-card-top">
+                    <div>
+                        <h2 class="dash-section-title">Ringkasan Kependudukan</h2>
+                        <p class="dash-card-caption">Identitas &amp; status kelengkapan data Anda</p>
+                    </div>
+                    <span class="dash-card-tag"><?= $profilWarga ? 'Data Terdaftar' : 'Belum Terdaftar' ?></span>
+                </div>
+
+                <?php if ($profilWarga): ?>
+                    <div class="dash-info-grid">
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Nama Lengkap</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($profilWarga['nama_lengkap']) ?></span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Wilayah</span>
+                            <span class="dash-info-value">
+                                RT <?= htmlspecialchars($profilWarga['nomor_rt']) ?> / RW <?= htmlspecialchars($profilWarga['nomor_rw']) ?>
+                                <?php if (!empty($profilWarga['nama_wilayah'])): ?>
+                                    (<?= htmlspecialchars($profilWarga['nama_wilayah']) ?>)
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Status Keluarga</span>
+                            <span class="dash-info-value">
+                                <?= htmlspecialchars($labelKeluarga[$profilWarga['status_keluarga']] ?? $profilWarga['status_keluarga']) ?>
+                            </span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">Status Hunian</span>
+                            <span class="dash-info-value">
+                                <?= htmlspecialchars($labelHunian[$profilWarga['status_hunian']] ?? $profilWarga['status_hunian']) ?>
+                            </span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">NIK</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($nikMask) ?></span>
+                        </div>
+                        <div class="dash-info-item">
+                            <span class="dash-info-label">No KK</span>
+                            <span class="dash-info-value"><?= htmlspecialchars($noKkMask) ?></span>
+                        </div>
+                    </div>
+
+                    <div class="warga-privacy-bar">
+                        <span class="dash-help-text" style="margin-top:0;">Nomor identitas disamarkan secara bawaan demi menjaga privasi Anda.</span>
+                        <?php if ($tampilkanSensitif): ?>
+                            <a href="dashboard.php" class="dash-help-text" style="margin-top:0; font-weight:700; color:#8c5e20; text-decoration:none;">
+                                Sembunyikan NIK &amp; No KK
+                            </a>
+                        <?php else: ?>
+                            <a href="dashboard.php?lihat=penuh" class="dash-help-text" style="margin-top:0; font-weight:700; color:#8c5e20; text-decoration:none;">
+                                Tampilkan NIK &amp; No KK
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="dash-alert-warning">
+                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin melalui menu Kontak Admin untuk pendataan.
+                    </div>
+                <?php endif; ?>
+            </section>
+
             <section class="dash-card warga-bill-panel">
                 <div class="dash-card-top" style="margin-bottom:14px;">
                     <div>
@@ -192,8 +270,6 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                     </div>
                     <div class="warga-bill-header-actions">
                         <span class="dash-card-tag"><?= $ringkasanTagihan['jumlah_aktif'] ?> Aktif</span>
-                        <?php if ($profilWarga && $ringkasanTagihan['jumlah_aktif'] > 0): ?>
-                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -202,7 +278,7 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                 <?php elseif (empty($tagihanAktif)): ?>
                     <div class="warga-bill-empty">
                         <span class="dash-muted" style="margin:0;">
-                            Tidak ada tagihan aktif saat ini. Semua kewajiban bulanan aman
+                            Tidak ada tagihan saat ini
                             (<strong><?= $ringkasanTagihan['jumlah_lunas'] ?> Tagihan lunas</strong>).
                         </span>
                         <a href="bayar_iuran.php" class="warga-ghost-btn">Lihat Riwayat</a>
@@ -254,88 +330,13 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
             <section class="dash-card">
                 <div class="dash-card-top">
                     <div>
-                        <h2 class="dash-section-title">Ringkasan Kependudukan</h2>
-                        <p class="dash-card-caption">Identitas &amp; status kelengkapan data Anda</p>
-                    </div>
-                    <span class="dash-card-tag"><?= $profilWarga ? 'Data Terdaftar' : 'Belum Terdaftar' ?></span>
-                </div>
-
-                <?php if ($profilWarga): ?>
-                    <div class="dash-info-grid">
-                        <div class="dash-info-item">
-                            <span class="dash-info-label">Nama Lengkap</span>
-                            <span class="dash-info-value"><?= htmlspecialchars($profilWarga['nama_lengkap']) ?></span>
-                        </div>
-                        <div class="dash-info-item">
-                            <span class="dash-info-label">Wilayah</span>
-                            <span class="dash-info-value">
-                                RT <?= htmlspecialchars($profilWarga['nomor_rt']) ?> / RW <?= htmlspecialchars($profilWarga['nomor_rw']) ?>
-                                <?php if (!empty($profilWarga['nama_wilayah'])): ?>
-                                    (<?= htmlspecialchars($profilWarga['nama_wilayah']) ?>)
-                                <?php endif; ?>
-                            </span>
-                        </div>
-                        <div class="dash-info-item">
-                            <span class="dash-info-label">Status Keluarga</span>
-                            <span class="dash-info-value">
-                                <?= htmlspecialchars($labelKeluarga[$profilWarga['status_keluarga']] ?? $profilWarga['status_keluarga']) ?>
-                            </span>
-                        </div>
-                        <div class="dash-info-item">
-                            <span class="dash-info-label">Status Hunian</span>
-                            <span class="dash-info-value">
-                                <?= htmlspecialchars($labelHunian[$profilWarga['status_hunian']] ?? $profilWarga['status_hunian']) ?>
-                            </span>
-                        </div>
-                        <div class="dash-info-item">
-                            <span class="dash-info-label">NIK</span>
-                            <span class="dash-info-value"><?= htmlspecialchars($nikMask) ?></span>
-                        </div>
-                        <div class="dash-info-item">
-                            <span class="dash-info-label">No KK</span>
-                            <span class="dash-info-value"><?= htmlspecialchars($noKkMask) ?></span>
-                        </div>
-                    </div>
-
-                    <div class="dash-menu-note" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <span class="dash-help-text" style="margin-top:0;">Nomor identitas disamarkan secara bawaan demi menjaga privasi Anda.</span>
-                        <?php if ($tampilkanSensitif): ?>
-                            <a href="dashboard.php" class="dash-help-text" style="margin-top:0; font-weight:700; color:#8c5e20; text-decoration:none;">
-                                Sembunyikan NIK &amp; No KK
-                            </a>
-                        <?php else: ?>
-                            <a href="dashboard.php?lihat=penuh" class="dash-help-text" style="margin-top:0; font-weight:700; color:#8c5e20; text-decoration:none;">
-                                Tampilkan NIK &amp; No KK
-                            </a>
-                        <?php endif; ?>
-                    </div>
-                <?php else: ?>
-                    <div class="dash-alert-warning">
-                        Data kependudukan Anda belum terdaftar. Silakan hubungi Admin melalui menu Kontak Admin untuk pendataan.
-                    </div>
-                <?php endif; ?>
-            </section>
-
-            <section class="dash-card">
-                <div class="dash-card-top">
-                    <div>
                         <h2 class="dash-section-title">Akses Cepat</h2>
-                        <p class="dash-card-caption">Bayar iuran, lihat data kependudukan, pengaturan akun, dan kontak admin</p>
+                        <p class="dash-card-caption">Lihat data kependudukan, bayar iuran, pengaturan akun, dan kontak admin</p>
                     </div>
                     <span class="dash-card-tag">4 Menu</span>
                 </div>
 
                 <div class="dash-quick-grid">
-                    <a href="bayar_iuran.php" class="dash-quick-card">
-                        <div class="dash-quick-head">
-                            <span class="dash-quick-title">Bayar Iuran</span>
-                            <span class="dash-quick-arrow" aria-hidden="true">→</span>
-                        </div>
-                        <span class="dash-quick-desc">
-                            Cek tagihan aktif, kirim bukti bayar &amp; riwayat iuran
-                        </span>
-                    </a>
-
                     <a href="data.php" class="dash-quick-card">
                         <div class="dash-quick-head">
                             <span class="dash-quick-title">Data Kependudukan</span>
@@ -346,12 +347,14 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                         </span>
                     </a>
 
-                    <a href="akun.php" class="dash-quick-card">
+                    <a href="bayar_iuran.php" class="dash-quick-card">
                         <div class="dash-quick-head">
-                            <span class="dash-quick-title">Pengaturan Akun</span>
+                            <span class="dash-quick-title">Bayar Iuran</span>
                             <span class="dash-quick-arrow" aria-hidden="true">→</span>
                         </div>
-                        <span class="dash-quick-desc">Perbarui username, email, password, serta foto profil</span>
+                        <span class="dash-quick-desc">
+                            Cek tagihan, kirim bukti bayar &amp; riwayat iuran
+                        </span>
                     </a>
 
                     <a href="<?= htmlspecialchars($urlWaAdmin) ?>" target="_blank" rel="noopener noreferrer" class="dash-quick-card">
@@ -363,20 +366,15 @@ $urlWaAdmin = "https://wa.me/{$waAdmin}?text={$teksWa}";
                             Hubungi Admin via WhatsApp untuk koreksi data atau bantuan
                         </span>
                     </a>
-                </div>
-            </section>
 
-            <section class="dash-card dash-card-soft">
-                <div class="dash-card-top" style="margin-bottom:8px;">
-                    <div>
-                        <h2 class="dash-section-title">Informasi &amp; Privasi</h2>
-                        <p class="dash-card-caption">Keamanan data kependudukan SIKAWAN</p>
-                    </div>
-                    <span class="dash-card-tag">Info</span>
+                    <a href="akun.php" class="dash-quick-card">
+                        <div class="dash-quick-head">
+                            <span class="dash-quick-title">Pengaturan Akun</span>
+                            <span class="dash-quick-arrow" aria-hidden="true">→</span>
+                        </div>
+                        <span class="dash-quick-desc">Perbarui username, email, password, serta foto profil</span>
+                    </a>
                 </div>
-                <p class="dash-muted">
-                    Data kependudukan hanya dapat diubah oleh Admin. Jika terdapat kesalahan atau perubahan data, silakan hubungi Admin melalui menu Kontak Admin agar dapat diperbarui. NIK dan No KK disembunyikan secara otomatis di dashboard dan hanya ditampilkan saat Anda memilih opsi tampilkan.
-                </p>
             </section>
         </main>
     </div>

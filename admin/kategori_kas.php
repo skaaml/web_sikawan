@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($namaKategori === '' || $tipe === '' || $cakupan === '' || $nominalDefault === '') {
-                $pesanError = 'Nama Kategori, Tipe, Cakupan, dan Nominal Default wajib diisi.';
+                $pesanError = 'Nama Kategori, Tipe, Cakupan, dan Nominal Kas wajib diisi.';
             } elseif (mb_strlen($namaKategori) > 100) {
                 $pesanError = 'Nama Kategori maksimal 100 karakter.';
             } elseif (!in_array($tipe, $allowedTipe, true)) {
@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif (!in_array($cakupan, $allowedCakupan, true)) {
                 $pesanError = 'Cakupan kategori tidak valid.';
             } elseif (!is_numeric($nominalDefault) || (float) $nominalDefault < 0) {
-                $pesanError = 'Nominal default harus berupa angka yang valid (0 atau lebih).';
+                $pesanError = 'Nominal kas harus berupa angka yang valid (0 atau lebih).';
             } else {
                 try {
                     if ($aksi === 'update' && $postId > 0) {
@@ -201,7 +201,7 @@ $daftarKategori = $pdo->query('SELECT * FROM kategori_kas ORDER BY id_kategori A
                 <span class="dash-kicker">Master Data Keuangan</span>
                 <h1 class="dash-title"><?= $editId > 0 ? 'Edit Data Kategori Kas' : 'Kategori Kas' ?></h1>
                 <p class="dash-subtitle">
-                    Kelola kategori pemasukan atau pengeluaran, cakupan wilayah, dan nominal default
+                    Kelola kategori pemasukan atau pengeluaran, cakupan wilayah, dan nominal kas
                 </p>
             </div>
 
@@ -305,7 +305,7 @@ $daftarKategori = $pdo->query('SELECT * FROM kategori_kas ORDER BY id_kategori A
                                 <th>Nama Kategori</th>
                                 <th>Tipe</th>
                                 <th>Cakupan</th>
-                                <th>Nominal Default</th>
+                                <th>Nominal Kas</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>

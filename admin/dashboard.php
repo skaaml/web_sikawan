@@ -41,7 +41,7 @@ if (isset($_SESSION['id_user']) && ctype_digit((string) $_SESSION['id_user'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin</title>
-    <link rel="stylesheet" href="../assets/css/dashboard.css?v=19">
+    <link rel="stylesheet" href="../assets/css/dashboard.css?v=21">
 </head>
 <body class="dash-body">
     <div class="dash-wrapper">
